@@ -19,6 +19,7 @@ const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
 const GEMINI_MODELS = new Set(["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"]);
 const DEFAULT_MODEL = "gemini-3.5-flash";
 const GEMINI_FALLBACK = "gemini-3.5-flash-lite"; // si el model triat està saturat (503) o al límit (429)
+const GEMINI_TIMEOUTS = [75000, 45000]; // ms: model triat i model de reserva (la resta del temps, per a la IA de Cloudflare)
 const WORKERS_AI_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const MAX_OUTPUT_TOKENS = 8192;
 const SHODAN_URL = "https://api.shodan.io";
@@ -59,13 +60,24 @@ async function gemini(request, env) {
   let lastError = null;
   if (env.GEMINI_API_KEY) {
     const first = GEMINI_MODELS.has(body.model) ? body.model : DEFAULT_MODEL;
-    for (const model of [...new Set([first, GEMINI_FALLBACK])]) {
-      const upstream = await fetch(`${GEMINI_URL}${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({ systemInstruction: body.systemInstruction, contents: body.contents, generationConfig }),
-      });
-      const text = await upstream.text();
+    const models = [...new Set([first, GEMINI_FALLBACK])];
+    for (const [index, model] of models.entries()) {
+      // Temps màxim per intent: si Google es queda penjat es passa al model següent i a la IA de Cloudflare,
+      // i SentinelX (que espera fins a 180 s) rep una resposta abans de rendir-se
+      let upstream, text;
+      try {
+        upstream = await fetch(`${GEMINI_URL}${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({ systemInstruction: body.systemInstruction, contents: body.contents, generationConfig }),
+          signal: AbortSignal.timeout(GEMINI_TIMEOUTS[index] ?? GEMINI_TIMEOUTS.at(-1)),
+        });
+        text = await upstream.text();
+      } catch (error) {
+        console.log(`Gemini ${model}: sense resposta (${error.name})`);
+        lastError = { status: 504, text: JSON.stringify({ error: { message: "Google Gemini no ha respost a temps." } }) };
+        continue;
+      }
       if (upstream.ok) return withProvider(text, `Google Gemini (${model})`);
       lastError = { status: upstream.status, text };
       // Només el codi i el missatge d'error de Google (cap dada de la petició), per diagnosticar amb «wrangler tail»
