@@ -8,6 +8,7 @@ import platform
 import shutil
 
 from core.harvester import find_executable as find_theharvester
+from core.enum4linux import find_command as find_enum4linux
 from core.ssh_audit import find_command as find_ssh_audit
 
 REQUIRED_TOOLS = {
@@ -49,6 +50,15 @@ OPTIONAL_TOOLS = {
         "description": "Auditoria de servidors SSH (pestanya Auditoria SSH) — opcional; l'instal·la install_dependencies.sh",
         "apt_package": "ssh-audit",
         "locate": find_ssh_audit,  # mòdul de Python del venv o programa del sistema
+    },
+    "enum4linux": {
+        "description": "Enumeració SMB/NetBIOS de Windows i Samba (pestanya Enumeració SMB) — opcional; l'instal·la install_dependencies.sh",
+        "apt_package": "enum4linux",
+        "locate": find_enum4linux,  # programa del sistema (Kali) o script descarregat a tools/
+    },
+    "smbclient": {
+        "description": "Client SMB de Samba (smbclient i rpcclient), necessari per a enum4linux — opcional",
+        "apt_package": "smbclient",
     },
 }
 

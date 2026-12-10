@@ -41,7 +41,8 @@ realitzar auditories tècniques completes:
    (ports habituals, tots els ports `-p-`, ports personalitzats, i escaneig UDP `-sU`), i traçat
    de rutes (`traceroute`/`tracepath`). Doble clic sobre un equip detectat copia la seva IP al
    camp d'objectiu. La pestanya **Auditoria SSH** analitza la configuració d'un servidor SSH amb
-   `ssh-audit` (vegeu l'apartat 12).
+   `ssh-audit` (vegeu l'apartat 12), i la pestanya **Enumeració SMB** enumera equips Windows i Samba
+   amb `enum4linux` (vegeu l'apartat 13).
 3. **Auditoria de Sistema Local** — interfícies, connexions actives, processos, usuaris i estat
    del tallafocs (`ufw`), mitjançant `psutil`; i una pestanya de **Reforçament (Hardening)** que
    detecta actualitzacions pendents, binaris amb bit SUID/SGID, comptes addicionals amb
@@ -160,6 +161,7 @@ sentinelx/
 ├── shodan_recon.py             # Reconeixement passiu des del terminal (Shodan i The Harvester)
 ├── escaneig.py                 # Escaneig amb Nmap per modalitats des del terminal
 ├── auditoria_ssh.py            # Auditoria SSH amb ssh-audit des del terminal
+├── enumeracio_smb.py           # Enumeració SMB/NetBIOS amb enum4linux des del terminal
 ├── requirements.txt
 ├── install_dependencies.sh     # Instal·lador automàtic (Ubuntu 24.04/26.04)
 ├── QUICKSTART.md                # Guia d'inici ràpid (5-6 passos)
@@ -174,6 +176,7 @@ sentinelx/
 │   ├── dependency_check.py       # Health check d'eines externes
 │   ├── nmap_modes.py             # Escaneig amb Nmap per modalitats (python-nmap)
 │   ├── ssh_audit.py              # Auditoria de servidors SSH (ssh-audit)
+│   ├── enum4linux.py             # Enumeració SMB/NetBIOS d'equips Windows i Samba (enum4linux)
 │   ├── network_scanner.py        # Escaneig NSE en directe de la pestanya de Vulnerabilitats
 │   ├── traceroute_tool.py        # Traçat de rutes
 │   ├── system_audit.py           # Auditoria de host local (psutil, ufw) i reforçament
@@ -529,3 +532,32 @@ venv/bin/python3 auditoria_ssh.py
 
 ssh-audit obre diverses connexions al servidor (també mesura si limita les connexions): feu-lo
 servir només sobre servidors que tingueu autorització per auditar.
+
+## 13. Enumeració SMB / NetBIOS amb enum4linux
+
+La pestanya **Enumeració SMB** i l'script `enumeracio_smb.py` fan servir el mòdul
+`core/enum4linux.py`, que executa [enum4linux](https://github.com/CiscoCXSecurity/enum4linux) i en
+converteix la sortida de text a dades estructurades. `install_dependencies.sh` instal·la `smbclient`
+(inclou `rpcclient`), descarrega enum4linux a `tools/` (a Kali fa servir el paquet `enum4linux`) i
+polenum per a la política de contrasenyes.
+
+- **Objectiu**: una IP, un nom d'equip o un rang (p. ex. `192.168.1.0/24`, com a molt /24). En un
+  rang, nmap busca primer els equips amb el port 139 o 445 obert i després s'enumeren un a un.
+- **Opcions**: usuaris (`-U`), grups i membres (`-G`), recursos compartits (`-S`), política de
+  contrasenyes (`-P`), sistema operatiu (`-o`), noms NetBIOS (`-n`), impressores (`-i`), RID cycling
+  (`-R rang`) i detall (`-d`). Sense usuari es prova una sessió nul·la.
+- **Resultats**: grup de treball o domini, SID, sessió nul·la, sistema, recursos (connexió, llistat i
+  escriptura), usuaris, grups, política de contrasenyes i impressores. La informació explotable
+  (sessió nul·la, recursos llegibles o amb escriptura) es ressalta en vermell, i la sensible
+  (usuaris enumerables, política feble, comptes privilegiats) en taronja.
+
+Els resultats es desen a la sessió (fitxers de sessió, informe JSON i secció «Enumeració SMB» dels
+informes HTML i PDF) i les troballes s'afegeixen al servei SMB de l'equip (Tauler, Informes i
+Expedients). L'script desa les enumeracions a `enumeracions_smb.json` i pot exportar l'última a JSON.
+
+```bash
+venv/bin/python3 enumeracio_smb.py
+```
+
+enum4linux fa moltes consultes SMB i RPC a l'equip: feu-lo servir només sobre equips que tingueu
+autorització per auditar.

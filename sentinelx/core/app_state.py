@@ -140,6 +140,33 @@ class AppState:
         service.vulnerabilities.extend(findings(audit))
         self.session.ssh_audits.append(audit)
 
+    def add_smb_enum(self, result):
+        """Desa una enumeració SMB (core/enum4linux.py) i n'afegeix les troballes al servei SMB de l'equip.
+
+        Si el mateix equip ja s'havia enumerat, el resultat nou substitueix l'anterior i les seves
+        troballes, perquè els informes reflecteixin l'estat actual.
+        """
+        from core.enum4linux import findings
+
+        previous = next((r for r in self.session.smb_enums if r["objectiu"] == result["objectiu"]), None)
+        host = next((h for h in self.session.hosts if h.ip == result["ip"]), None)
+        if host is None:
+            host = HostResult(ip=result["ip"], hostname=result["host"] if result["host"] != result["ip"] else "")
+            self.session.hosts.append(host)
+        if result["sistema"]["descripcio"] and not host.os_guess:
+            host.os_guess = result["sistema"]["descripcio"]
+        service = next((s for s in host.services if s.port in (445, 139) and s.protocol == "tcp"), None)
+        if service is None:
+            service = ServiceInfo(port=445, protocol="tcp", service_name="microsoft-ds")
+            host.services.append(service)
+            host.services.sort(key=lambda s: (s.port, s.protocol))
+        if previous is not None:
+            self.session.smb_enums.remove(previous)
+            old = {(v.cve_id, v.description) for v in findings(previous)}
+            service.vulnerabilities = [v for v in service.vulnerabilities if (v.cve_id, v.description) not in old]
+        service.vulnerabilities.extend(findings(result))
+        self.session.smb_enums.append(result)
+
     def load_session(self, session):
         self.session = session
 
@@ -169,7 +196,8 @@ class AppState:
         self.portal_draft_id = None
 
     def has_results(self):
-        return bool(self.session.hosts or self.session.hardening_findings or self.session.ssh_audits)
+        return bool(self.session.hosts or self.session.hardening_findings or self.session.ssh_audits
+                    or self.session.smb_enums)
 
     def dashboard_stats(self):
         """Calcula les estadístiques agregades per al Tauler (Dashboard)."""

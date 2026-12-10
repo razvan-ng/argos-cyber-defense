@@ -112,6 +112,16 @@ class ReportGenerator:
         )
         if ssh_section:
             ssh_section = f"<section><h2>Auditoria SSH (ssh-audit)</h2>{ssh_section}</section>"
+        smb_section = "".join(
+            f"<h3>{html_escape(r['objectiu'])} | {html_escape(r['grup_treball'] or r['domini']['nom'] or '')}</h3>"
+            "<table><tr><th>Secció</th><th>Element</th><th>Risc</th><th>Detall</th></tr>"
+            + "".join(f"<tr><td>{section}</td><td>{html_escape(name)}</td><td>{risk}</td><td>{html_escape(detail)}</td></tr>"
+                      for section, name, risk, detail in self._smb_rows(r))
+            + "</table>"
+            for r in self.session.smb_enums
+        )
+        if smb_section:
+            smb_section = f"<section><h2>Enumeració SMB (enum4linux)</h2>{smb_section}</section>"
 
         html = f"""<!DOCTYPE html>
 <html lang="ca">
@@ -176,6 +186,7 @@ class ReportGenerator:
         </table>
     </section>
     {ssh_section}
+    {smb_section}
     <section>
         <h2>Pla de Millora</h2>
         <p>Es recomana prioritzar la mitigació de les troballes classificades com a <strong>Crítica</strong> i
@@ -321,6 +332,21 @@ class ReportGenerator:
                               Paragraph(html_escape(detail[:200]), cell_style)]
                              for section, name, state, detail in self._ssh_rows(audit)]
                 story.append(self._styled_table(ssh_data, [38 * mm, 52 * mm, 25 * mm, 55 * mm]))
+                story.append(Spacer(1, 10))
+            story.append(Spacer(1, 6))
+
+        if self.session.smb_enums:
+            story.append(Paragraph("Enumeració SMB (enum4linux)", heading_style))
+            cell_style = ParagraphStyle("SmbCell", parent=normal_style, fontSize=7, leading=9)
+            for result in self.session.smb_enums:
+                story.append(Paragraph(html_escape(f"{result['objectiu']} | "
+                                                   f"{result['grup_treball'] or result['domini']['nom'] or ''}"),
+                                       normal_style))
+                smb_data = [["Secció", "Element", "Risc", "Detall"]]
+                smb_data += [[section, Paragraph(html_escape(name), cell_style), risk,
+                              Paragraph(html_escape(detail[:200]), cell_style)]
+                             for section, name, risk, detail in self._smb_rows(result)]
+                story.append(self._styled_table(smb_data, [30 * mm, 50 * mm, 22 * mm, 68 * mm]))
                 story.append(Spacer(1, 10))
             story.append(Spacer(1, 6))
 
@@ -501,6 +527,7 @@ class ReportGenerator:
                 for hop in self.session.traceroute_hops
             ],
             "auditories_ssh": self.session.ssh_audits,
+            "enumeracions_smb": [{k: v for k, v in r.items() if k != "sortida"} for r in self.session.smb_enums],
             "pla_millora": list(IMPROVEMENT_PLAN),
             "total_troballes": len(findings) + len(self.session.hardening_findings),
         }
@@ -518,6 +545,25 @@ class ReportGenerator:
         rows += [("Autenticació", m["nom"], STATE_LABELS[m["estat"]], m["detall"]) for m in auth["metodes"]]
         if auth["error"]:
             rows.append(("Autenticació", "-", "-", auth["error"]))
+        return rows
+
+    @staticmethod
+    def _smb_rows(result):
+        """Files (secció, element, risc, detall) d'una enumeració SMB per a les taules dels informes."""
+        from core.enum4linux import RISK_LABELS
+
+        session = {True: "Permesa", False: "No permesa", None: "Desconeguda"}[result["sessio_nulla"]]
+        rows = [("Equip", "Sessió nul·la", RISK_LABELS["alt"] if result["sessio_nulla"] else "", session),
+                ("Equip", "Sistema", "", result["sistema"]["descripcio"] or "-")]
+        rows += [("Recursos", s["nom"], RISK_LABELS[s["risc"]],
+                  f"{s['tipus']} | connexió {s['connexio']}, llistat {s['llistat']}, escriptura {s['escriptura']}"
+                  + (f" | {s['motiu']}" if s["motiu"] else "")) for s in result["recursos"]]
+        rows += [("Usuaris", f"{u['nom']} (RID {u['rid']})", RISK_LABELS[u["risc"]],
+                  " | ".join(filter(None, [u["nom_complet"], u["descripcio"], u["motiu"]]))) for u in result["usuaris"]]
+        rows += [("Grups", f"{g['nom']} (RID {g['rid']})", RISK_LABELS[g["risc"]], ", ".join(g["membres"]))
+                 for g in result["grups"]]
+        weak = {field for field, _ in result["politica_febleses"]}
+        rows += [("Contrasenyes", k, RISK_LABELS["mitja"] if k in weak else "", v) for k, v in result["politica"].items()]
         return rows
 
     @staticmethod

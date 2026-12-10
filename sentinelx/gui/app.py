@@ -16,6 +16,7 @@ from gui.tabs.osint_tab import OsintTab
 from gui.tabs.portal_tab import PortalTab
 from gui.tabs.recon_tab import ReconTab
 from gui.tabs.report_tab import ReportTab
+from gui.tabs.smb_tab import SmbTab
 from gui.tabs.ssh_tab import SshTab
 from gui.tabs.system_tab import SystemTab
 from gui.tabs.vuln_tab import VulnTab
@@ -30,6 +31,7 @@ TAB_PORTAL = "Expedients"
 TAB_RECON = "Reconeixement passiu"
 TAB_OSINT = "OSINT"
 TAB_SSH = "Auditoria SSH"
+TAB_SMB = "Enumeració SMB"
 
 
 class SentinelXApp(ctk.CTk):
@@ -89,6 +91,7 @@ class SentinelXApp(ctk.CTk):
         tab_osint = self.tabview.add(TAB_OSINT)
         tab_network = self.tabview.add("Auditoria de Xarxa")
         tab_ssh = self.tabview.add(TAB_SSH)
+        tab_smb = self.tabview.add(TAB_SMB)
         tab_system = self.tabview.add("Sistema Local")
         tab_vuln = self.tabview.add("Vulnerabilitats i CVE")
         tab_report = self.tabview.add("Informes")
@@ -105,6 +108,8 @@ class SentinelXApp(ctk.CTk):
         self.network_tab.pack(fill="both", expand=True)
         self.ssh_tab = SshTab(tab_ssh, self.app_state, on_hosts_changed=self._on_hosts_changed)
         self.ssh_tab.pack(fill="both", expand=True)
+        self.smb_tab = SmbTab(tab_smb, self.app_state, on_hosts_changed=self._on_hosts_changed)
+        self.smb_tab.pack(fill="both", expand=True)
         SystemTab(tab_system, self.app_state).pack(fill="both", expand=True)
         self.vuln_tab = VulnTab(tab_vuln, self.app_state)
         self.vuln_tab.pack(fill="both", expand=True)
@@ -126,11 +131,14 @@ class SentinelXApp(ctk.CTk):
             self.portal_tab.refresh()
         elif current == TAB_SSH:
             self.ssh_tab.sync_with_session()  # p. ex. després de carregar una sessió a Informes
+        elif current == TAB_SMB:
+            self.smb_tab.sync_with_session()
 
     def _on_expedient_changed(self):
         """Quan s'obre o es tanca un expedient, les altres pestanyes mostren la sessió nova."""
         self.network_tab.sync_with_session()
         self.ssh_tab.sync_with_session()
+        self.smb_tab.sync_with_session()
         self.recon_tab.sync_with_session()
         self.report_tab.set_target(self.app_state.session.target)
         self.dashboard_tab.refresh()

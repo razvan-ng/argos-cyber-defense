@@ -9,6 +9,23 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.9.0] - 2026-12
+
+### Afegit
+- **Enumeració SMB / NetBIOS amb [enum4linux](https://github.com/CiscoCXSecurity/enum4linux)**: pestanya
+  nova Enumeració SMB i script de terminal `sentinelx/enumeracio_smb.py`, amb el mòdul comú
+  `core/enum4linux.py`.
+  - Objectiu: una IP, un nom d'equip o un rang de xarxa (fins a /24); en un rang, nmap busca primer
+    els equips amb el port 139 o 445 obert.
+  - Opcions: usuaris, grups i membres, recursos compartits, política de contrasenyes, sistema
+    operatiu, noms NetBIOS, impressores, RID cycling (amb rang de RID) i detall; sessió nul·la o
+    usuari i contrasenya.
+  - La sortida de text d'enum4linux es converteix a dades estructurades (JSON) i es mostra en
+    forma d'arbre, amb la informació explotable en vermell i la sensible en taronja.
+  - Els resultats es desen a la sessió, als informes (secció Enumeració SMB a l'HTML i al PDF, i
+    `enumeracions_smb` al JSON) i les troballes passen al servei SMB de l'equip.
+  - `install_dependencies.sh` instal·la `smbclient`, enum4linux i polenum (política de contrasenyes).
+
 ## [2.8.0] - 2026-11
 
 ### Afegit

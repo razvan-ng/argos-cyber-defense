@@ -2,7 +2,7 @@
 venv/
 .venv/
 
-# Eines externes que instal·la install_dependencies.sh (The Harvester)
+# Eines externes que instal·la install_dependencies.sh (The Harvester, enum4linux i polenum)
 sentinelx/tools/
 __pycache__/
 *.py[cod]

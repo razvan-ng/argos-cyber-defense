@@ -108,6 +108,7 @@ def session_to_dict(session):
         "local_system_info": session.local_system_info,
         "hardening_findings": [_vulnerability_to_dict(v) for v in session.hardening_findings],
         "ssh_audits": session.ssh_audits,
+        "smb_enums": session.smb_enums,
     }
 
 
@@ -119,6 +120,7 @@ def session_from_dict(data):
     session.local_system_info = data.get("local_system_info", {})
     session.hardening_findings = [_vulnerability_from_dict(v) for v in data.get("hardening_findings", [])]
     session.ssh_audits = data.get("ssh_audits", [])
+    session.smb_enums = data.get("smb_enums", [])
     return session
 
 

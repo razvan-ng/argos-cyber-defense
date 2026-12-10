@@ -322,12 +322,74 @@ else
 fi
 
 # ------------------------------------------------------------------ #
-# 6. Resum final
+# 6. enum4linux: enumeració SMB/NetBIOS (opcional, pestanya «Enumeració SMB»)
+# ------------------------------------------------------------------ #
+echo -e "\n${C_BOLD}--- enum4linux: enumeració SMB / NetBIOS (opcional) ---${C_RESET}\n"
+
+# enum4linux fa servir les eines de Samba (smbclient, rpcclient, net, nmblookup). Kali té el paquet
+# enum4linux; Ubuntu no, de manera que es descarrega de GitHub dins de tools/ (és un script de Perl).
+# polenum, que llegeix la política de contrasenyes, es descarrega també i fa servir impacket del venv.
+ENUM4LINUX_VERSION="v0.9.1"
+ENUM4LINUX_DIR="${SCRIPT_DIR}/tools/enum4linux"
+POLENUM_VERSION="1.7"
+POLENUM_DIR="${SCRIPT_DIR}/tools/polenum"
+
+install_apt_package "smbclient" "smbclient" "command -v rpcclient && command -v smbclient"
+
+if command -v enum4linux >/dev/null 2>&1; then
+    ok "'enum4linux' ja està instal·lat ($(command -v enum4linux))."
+    record "enum4linux" "OK" "$(command -v enum4linux)"
+elif apt-cache policy enum4linux 2>/dev/null | grep -q "Candidate: [0-9]"; then
+    install_apt_package "enum4linux" "enum4linux" "command -v enum4linux"
+elif [[ -f "${ENUM4LINUX_DIR}/enum4linux.pl" ]]; then
+    ok "'enum4linux' ja està instal·lat a ${ENUM4LINUX_DIR}."
+    record "enum4linux" "OK" "${ENUM4LINUX_DIR}/enum4linux.pl"
+elif command -v git >/dev/null 2>&1 && command -v perl >/dev/null 2>&1; then
+    info "Descarregant enum4linux ${ENUM4LINUX_VERSION} a ${ENUM4LINUX_DIR}..."
+    if run_logged "git clone enum4linux" git clone --depth 1 --branch "$ENUM4LINUX_VERSION" \
+            https://github.com/CiscoCXSecurity/enum4linux.git "$ENUM4LINUX_DIR" \
+        && run_logged "verify enum4linux" perl -c "${ENUM4LINUX_DIR}/enum4linux.pl"; then
+        ok "enum4linux ${ENUM4LINUX_VERSION} instal·lat i verificat."
+        record "enum4linux" "OK" "${ENUM4LINUX_DIR}/enum4linux.pl"
+    else
+        warn "No s'ha pogut instal·lar enum4linux. És opcional: només afecta la pestanya 'Enumeració SMB'."
+        record "enum4linux" "AVIS" "git clone o perl -c ha fallat. Detall a ${LOG_FILE}."
+    fi
+else
+    warn "No s'ha pogut instal·lar enum4linux: cal 'git' i 'perl'."
+    record "enum4linux" "AVIS" "Falta git o perl."
+fi
+
+if command -v polenum >/dev/null 2>&1 || [[ -x "${SCRIPT_DIR}/tools/bin/polenum" ]]; then
+    ok "'polenum' ja està disponible."
+    record "polenum" "OK" ""
+elif [[ -x "${VENV_PY:-}" ]] && command -v git >/dev/null 2>&1; then
+    info "Instal·lant polenum ${POLENUM_VERSION} (política de contrasenyes) i impacket..."
+    if run_logged "pip install impacket" "$VENV_PY" -m pip install impacket \
+        && run_logged "git clone polenum" git clone --depth 1 --branch "$POLENUM_VERSION" \
+            https://github.com/Wh1t3Fox/polenum.git "$POLENUM_DIR" \
+        && mkdir -p "${SCRIPT_DIR}/tools/bin" \
+        && printf '#!/bin/sh\nprintf '"'"'\\n'"'"' | "%s" "%s" "$@" 2>/dev/null\n' "$VENV_PY" "${POLENUM_DIR}/polenum.py" \
+            > "${SCRIPT_DIR}/tools/bin/polenum" \
+        && chmod 755 "${SCRIPT_DIR}/tools/bin/polenum"; then
+        ok "polenum ${POLENUM_VERSION} instal·lat."
+        record "polenum" "OK" "${SCRIPT_DIR}/tools/bin/polenum"
+    else
+        warn "No s'ha pogut instal·lar polenum. La política de contrasenyes serà parcial (rpcclient)."
+        record "polenum" "AVIS" "pip install impacket o git clone ha fallat. Detall a ${LOG_FILE}."
+    fi
+else
+    warn "No s'ha pogut instal·lar polenum: cal l'entorn virtual de SentinelX i 'git'."
+    record "polenum" "AVIS" "Falta l'entorn virtual o git."
+fi
+
+# ------------------------------------------------------------------ #
+# 7. Resum final
 # ------------------------------------------------------------------ #
 echo -e "\n${C_BOLD}=== Resum de la instal·lació ===${C_RESET}\n"
 
 REQUIRED_STEPS=(nmap traceroute ping ss netstat git python3 python3-venv python3-pip python3-tk python3-dev build-essential venv pip-requirements gui-check)
-OPTIONAL_STEPS=(ufw exploitdb theharvester)
+OPTIONAL_STEPS=(ufw exploitdb theharvester smbclient enum4linux polenum)
 
 any_required_failed=0
 
