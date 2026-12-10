@@ -15,7 +15,9 @@ Equip de desenvolupament:
 > pràctiques o auditoria contractada). L'ús no autoritzat sobre sistemes de tercers pot
 > constituir un delicte.
 
-> **Vols posar-lo en marxa ràpidament?** Consulta [QUICKSTART.md](QUICKSTART.md).
+> **Vols posar-lo en marxa ràpidament?** Consulta [QUICKSTART.md](QUICKSTART.md) o el
+> [manual d'ús](https://argoscyberdefense.tech/sentinelx/manual/), amb captures de cada pestanya i
+> resolució de problemes.
 
 ---
 

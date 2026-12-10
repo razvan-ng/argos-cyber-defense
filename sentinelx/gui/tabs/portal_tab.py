@@ -165,7 +165,7 @@ class PortalTab(ctk.CTkFrame):
             user = self.client.user or {}
             until = self.client.expires_at[11:16] if self.client.expires_at else ""
             self.conn_status.configure(
-                text=f"Connectat com a {user.get('nom', '')} ({user.get('email', '')})" + (f" · sessió fins a les {until}" if until else ""),
+                text=f"Connectat com a {user.get('nom', '')} ({user.get('email', '')})" + (f" | sessió fins a les {until}" if until else ""),
                 text_color=COLOR_SUCCESS,
             )
         else:
@@ -188,17 +188,17 @@ class PortalTab(ctk.CTkFrame):
 
         company = (expedient.get("empresa") or {}).get("nom", "")
         mode = "connexió directa" if self.app_state.portal_mode == "api" else "mode fitxer"
-        self.active_title.configure(text=f"{expedient.get('codi', '')} · {expedient.get('titol', '')} · {company}",
+        self.active_title.configure(text=f"{expedient.get('codi', '')} | {expedient.get('titol', '')} | {company}",
                                     text_color=COLOR_PRIMARY_DARK)
         stats = self.app_state.dashboard_stats()
-        lines = [f"Objectiu: {self.app_state.session.target or expedient.get('objectiu') or 'no definit'} · {mode}"]
+        lines = [f"Objectiu: {self.app_state.session.target or expedient.get('objectiu') or 'no definit'} | {mode}"]
         if self.app_state.baseline_session is not None:
             base_findings = sum(len(s.vulnerabilities) for h in self.app_state.baseline_session.hosts for s in h.services)
             lines.append(f"Reauditoria respecte de: «{self.app_state.baseline_title}» ({base_findings} troballes de xarxa)")
         else:
             lines.append("Auditoria inicial (l'expedient encara no tenia cap auditoria).")
         lines.append(f"Resultats actuals: {stats['total_hosts']} equips, {stats['total_findings']} troballes"
-                     + (f" · esborrany al portal #{self.app_state.portal_draft_id}" if self.app_state.portal_draft_id else ""))
+                     + (f" | esborrany al portal #{self.app_state.portal_draft_id}" if self.app_state.portal_draft_id else ""))
         self.active_info.configure(text="\n".join(lines))
 
         api_ready = self.app_state.portal_mode == "api" and self.client is not None and self.client.logged_in
@@ -445,7 +445,7 @@ class PortalTab(ctk.CTkFrame):
     def _default_title(self):
         expedient = self.app_state.active_expedient or {}
         kind = "Reauditoria" if self.app_state.baseline_session is not None else "Auditoria"
-        return f"{kind} · {expedient.get('titol', 'infraestructura')} · {datetime.date.today().strftime('%d/%m/%Y')}"
+        return f"{kind} | {expedient.get('titol', 'infraestructura')} | {datetime.date.today().strftime('%d/%m/%Y')}"
 
     def _session_hash(self):
         data = json.dumps(session_to_dict(self.app_state.session), sort_keys=True, default=str)

@@ -9,6 +9,22 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.9.1] - 2026-12
+
+### Corregit
+- **Informe PDF**: el resum compta les mateixes troballes que la taula de gravetats (també les del
+  reforçament del sistema local), i les cel·les de l'inventari i de les matrius s'ajusten a l'amplada
+  de la columna amb la mateixa mida de lletra, sense textos superposats ni paraules tallades.
+- El sistema operatiu que posa l'Enumeració SMB a l'equip és llegible (p. ex. «Samba, Ubuntu») en
+  lloc de la línia sencera d'enum4linux.
+- Vulnerabilitats i CVE: si la NVD no respon, la taula continua mostrant les troballes que ja hi havia a la
+  sessió en lloc de quedar buida.
+- Separadors « | » en lloc de «·» al Tauler, a la pestanya Expedients i a la capçalera dels informes.
+
+### Documentació
+- Manual d'ús complet a la web: [argoscyberdefense.tech/sentinelx/manual/](https://argoscyberdefense.tech/sentinelx/manual/).
+- Botó **Manual d'ús** a la pestanya Quant a / Crèdits, que obre el manual.
+
 ## [2.9.0] - 2026-12
 
 ### Afegit

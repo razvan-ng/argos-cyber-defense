@@ -164,6 +164,9 @@ class VulnTab(ctk.CTkFrame):
                     self.after(0, lambda h=host, s=service, v=vuln: self._insert_finding(h.ip, s, v))
 
         self.after(0, lambda: self.log_console.log(f"Anàlisi finalitzada. {total_findings} troballa(es) detectada(es)."))
+        # La taula mostra totes les troballes de la sessió, també les que s'havien trobat abans
+        # (si la NVD no respon, l'anàlisi no en troba de noves però les anteriors es conserven)
+        self.after(0, self.sync_with_session)
         self._translate(foreign)
         self.after(0, lambda: self._set_running(False))
 

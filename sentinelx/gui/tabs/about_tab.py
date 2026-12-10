@@ -10,7 +10,7 @@ import customtkinter as ctk
 
 from core.dependency_check import run_health_check, run_optional_check
 from core.updates import RELEASES_PAGE, UpdateCheckError, check_latest
-from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, COPYRIGHT, PROJECT_LABEL
+from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, COPYRIGHT, DOCUMENTATION_URL, PROJECT_LABEL
 from gui.theme import LOGO_HORIZONTAL, load_logo
 
 TEAM_MEMBERS = [
@@ -41,6 +41,10 @@ class AboutTab(ctk.CTkFrame):
         self.update_btn.pack(side="left", padx=6)
         ctk.CTkButton(update_row, text="Versions a GitHub", command=lambda: webbrowser.open(RELEASES_PAGE),
                       fg_color="transparent", border_width=1, border_color="#0B1F3A", text_color="#0B1F3A").pack(side="left", padx=6)
+        if DOCUMENTATION_URL:
+            ctk.CTkButton(update_row, text="Manual d'ús", command=lambda: webbrowser.open(DOCUMENTATION_URL),
+                          fg_color="transparent", border_width=1, border_color="#0B1F3A",
+                          text_color="#0B1F3A").pack(side="left", padx=6)
         self.update_label = ctk.CTkLabel(container, text="", text_color="#5B6472")
         self.update_label.pack(pady=(0, 8))
 

@@ -67,6 +67,9 @@ servir **Obre un fitxer d'expedient** i **Exporta per al portal** (mode fitxer).
 
 ---
 
+El [manual d'ús](https://argoscyberdefense.tech/sentinelx/manual/) explica cada pestanya amb captures
+i recull els problemes més habituals.
+
 Per a instal·lació manual, opcions avançades (escaneig UDP, tots els ports,
 escaneig actiu NSE, reforçament del sistema, sessions i comparació amb
 auditories anteriors), publicació al portal de clients i solució de problemes, consulta el

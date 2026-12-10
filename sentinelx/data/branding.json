@@ -5,10 +5,10 @@
   "primary_color": "#0B1F3A",
   "secondary_color": "#16B4D2",
   "support_url": "",
-  "documentation_url": "",
+  "documentation_url": "https://argoscyberdefense.tech/sentinelx/manual/",
   "portal_url": "https://argoscyberdefense.tech",
   "api_url": "https://argos-api.argos-api.workers.dev",
   "copyright": "Argos Cyber Defense",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "project_label": "Projecte Intermodular — 2n curs, Cicle Formatiu de Grau Superior d'Administració de Sistemes Informàtics en Xarxa (ASIX)"
 }

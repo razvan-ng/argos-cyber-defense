@@ -68,6 +68,15 @@ class ReportGenerator:
                     findings.append((host, service, vuln))
         return findings
 
+    def _total_text(self, findings):
+        """Total de troballes (serveis i reforçament), el mateix que suma la taula de gravetats."""
+        hardening = len(self.session.hardening_findings)
+        total = len(findings) + hardening
+        if not hardening:
+            return f"{total} troballa(es) de seguretat"
+        return (f"{total} troballa(es) de seguretat: {len(findings)} als serveis dels equips i {hardening} "
+                "al reforçament del sistema local")
+
     def _summary_counts(self, findings):
         counts = {sev: 0 for sev in SEVERITY_ORDER}
         for _, _, vuln in findings:
@@ -127,7 +136,7 @@ class ReportGenerator:
 <html lang="ca">
 <head>
 <meta charset="UTF-8">
-<title>Informe d'Auditoria de Seguretat — {self.app_name}</title>
+<title>Informe d'Auditoria de Seguretat | {self.app_name}</title>
 <style>
     body {{ font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background: #f4f6f8; color: #1a1f2b; }}
     .header {{ background: #0d2137; color: white; padding: 32px 48px; }}
@@ -152,15 +161,15 @@ class ReportGenerator:
 <body>
 <div class="header">
     <h1>Informe d'Auditoria de Seguretat Informàtica</h1>
-    <p>{self.company_name} &middot; {self.app_name}</p>
-    <p>Objectiu de l'auditoria: {self.session.target or 'No especificat'} &middot; Generat el {now}</p>
+    <p>{self.company_name} | {self.app_name}</p>
+    <p>Objectiu de l'auditoria: {self.session.target or 'No especificat'} | Generat el {now}</p>
 </div>
 <div class="container">
     <section>
         <h2>Resum Executiu</h2>
         <p>Aquest informe recull els resultats de l'auditoria de seguretat realitzada sobre
         <strong>{self.session.target or "l'objectiu especificat"}</strong>. S'han analitzat
-        {len(self.session.hosts)} equip(s) actiu(s) i detectat {len(findings)} troballa(es) de seguretat.</p>
+        {len(self.session.hosts)} equip(s) actiu(s) i detectat {self._total_text(findings)}.</p>
         <div class="summary-cards">{summary_cards}</div>
     </section>
     <section>
@@ -262,19 +271,26 @@ class ReportGenerator:
         title_style = ParagraphStyle("TitleCustom", parent=styles["Title"], textColor=colors.HexColor("#0d2137"))
         heading_style = ParagraphStyle("HeadingCustom", parent=styles["Heading2"], textColor=colors.HexColor("#0d2137"))
         normal_style = styles["BodyText"]
+        table_cell = ParagraphStyle("TableCell", parent=normal_style, fontSize=7, leading=9)
+
+        def cell(text, limit=None):
+            text = str(text)
+            if limit and len(text) > limit:
+                text = text[:limit].rsplit(" ", 1)[0] + "..."
+            return Paragraph(html_escape(text), table_cell)
 
         doc = SimpleDocTemplate(output_path, pagesize=A4, topMargin=20 * mm, bottomMargin=20 * mm)
         story = [
             Paragraph("Informe d'Auditoria de Seguretat Informàtica", title_style),
-            Paragraph(f"{self.company_name} &middot; {self.app_name}", normal_style),
-            Paragraph(f"Objectiu: {self.session.target or 'No especificat'} — Generat el {now}", normal_style),
+            Paragraph(f"{self.company_name} | {self.app_name}", normal_style),
+            Paragraph(f"Objectiu: {self.session.target or 'No especificat'} | Generat el {now}", normal_style),
             Spacer(1, 12),
             Paragraph("Resum Executiu", heading_style),
             Paragraph(
-                f"S'han analitzat {len(self.session.hosts)} equip(s) i detectat {len(findings)} troballa(es) "
-                "de seguretat.",
+                f"S'han analitzat {len(self.session.hosts)} equip(s) i detectat {self._total_text(findings)}.",
                 normal_style,
             ),
+            Spacer(1, 6),
         ]
 
         summary_data = [["Gravetat", "Nombre"]] + [[sev.value, str(counts.get(sev, 0))] for sev in SEVERITY_ORDER]
@@ -285,7 +301,8 @@ class ReportGenerator:
         host_data = [["IP", "Host", "MAC", "SO", "Serveis"]]
         for host in self.session.hosts:
             services_str = ", ".join(self._service_ref(s) for s in host.services) or "-"
-            host_data.append([host.ip, host.hostname or "-", host.mac or "-", host.os_guess or "Desconegut", services_str])
+            host_data.append([host.ip, cell(host.hostname or "-"), host.mac or "-", cell(host.os_guess or "Desconegut"),
+                              cell(services_str)])
         if len(host_data) == 1:
             host_data.append(["-", "-", "-", "-", "-"])
         story.append(self._styled_table(host_data, [28 * mm, 30 * mm, 30 * mm, 35 * mm, 47 * mm]))
@@ -302,7 +319,7 @@ class ReportGenerator:
                     host.ip,
                     f"{service.port}/{service.protocol}",
                     vuln.cve_id,
-                    Paragraph(vuln.description[:220], normal_style),
+                    cell(vuln.description, 300),
                 ]
             )
         if len(finding_data) == 1:
@@ -315,7 +332,7 @@ class ReportGenerator:
         hardening_data = [["Gravetat", "Descripció", "Recomanació"]]
         for vuln in hardening_sorted:
             hardening_data.append(
-                [vuln.severity.value, Paragraph(vuln.description[:200], normal_style), Paragraph(vuln.recommendation[:200], normal_style)]
+                [vuln.severity.value, cell(vuln.description, 200), cell(vuln.recommendation, 200)]
             )
         if len(hardening_data) == 1:
             hardening_data.append(["-", "No s'ha executat cap auditoria de reforçament del sistema local.", "-"])

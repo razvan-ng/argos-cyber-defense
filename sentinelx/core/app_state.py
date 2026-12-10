@@ -1,4 +1,5 @@
 """Estat compartit de l'aplicació entre pestanyes de la interfície gràfica."""
+import re
 from core.models import AuditSession, HostResult, ServiceInfo, Severity
 
 _SEVERITY_RANK = {
@@ -153,8 +154,9 @@ class AppState:
         if host is None:
             host = HostResult(ip=result["ip"], hostname=result["host"] if result["host"] != result["ip"] else "")
             self.session.hosts.append(host)
-        if result["sistema"]["descripcio"] and not host.os_guess:
-            host.os_guess = result["sistema"]["descripcio"]
+        os_label = smb_os_label(result["sistema"])
+        if os_label and not host.os_guess:
+            host.os_guess = os_label
         service = next((s for s in host.services if s.port in (445, 139) and s.protocol == "tcp"), None)
         if service is None:
             service = ServiceInfo(port=445, protocol="tcp", service_name="microsoft-ds")
@@ -238,3 +240,20 @@ class AppState:
 
         entries.sort(key=lambda item: (_SEVERITY_RANK.get(item[0].severity, 5), not item[0].exploit_available))
         return entries[:limit]
+
+
+def smb_os_label(system):
+    """Sistema operatiu llegible a partir de la línia de servidor d'enum4linux
+    («NOM Wk Sv PrQ Unx NT SNT comentari (Samba, Ubuntu)» passa a «Samba, Ubuntu»)."""
+    description = (system or {}).get("descripcio", "")
+    if not description:
+        return ""
+    inside = re.search(r"\(([^()]*(?:Samba|Windows|Ubuntu|Debian)[^()]*)\)", description, re.I)
+    if inside:
+        return inside.group(1).strip()
+    flags = set(description.split())
+    if "Unx" in flags:
+        return "Unix o Linux (Samba)"
+    if "NT" in flags:
+        return "Windows"
+    return description[:60]

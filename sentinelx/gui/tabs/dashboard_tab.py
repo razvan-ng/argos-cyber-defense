@@ -175,9 +175,9 @@ class DashboardTab(ctk.CTkFrame):
         self.card_critical.value_label.configure(text=str(critical_high))
         target_text = stats["target"] or "Cap objectiu escanejat encara"
         expedient = self.app_state.active_expedient
-        expedient_text = f"  ·  Expedient {expedient.get('codi', '')} ({(expedient.get('empresa') or {}).get('nom', '')})" if expedient else ""
+        expedient_text = f" | Expedient {expedient.get('codi', '')} ({(expedient.get('empresa') or {}).get('nom', '')})" if expedient else ""
         if expedient and self.app_state.baseline_session is not None:
-            expedient_text += " · reauditoria"
+            expedient_text += " | reauditoria"
         self.target_label.configure(text=f"Objectiu actual de l'auditoria: {target_text}{expedient_text}")
 
         self._severity_counts = stats["severity_counts"]
@@ -203,7 +203,7 @@ class DashboardTab(ctk.CTkFrame):
         has_cve = vuln.cve_id != "N/A"
         title = vuln.cve_id if has_cve else vuln.description
         if vuln.exploit_available:
-            title += "  ·  exploit públic conegut"
+            title += " | exploit públic conegut"
         detail = f"{vuln.description} — " if has_cve else ""
         if vuln.recommendation:
             detail += f"Recomanació: {vuln.recommendation}"
