@@ -1,0 +1,4 @@
+#!/bin/sh
+# Quan SentinelX s'obre sense terminal, posa aquesta carpeta al PATH: sudo demana la contrasenya amb
+# la finestra de SUDO_ASKPASS (utils/askpass.sh) en lloc del terminal, que no hi és
+exec /usr/bin/sudo -A "$@"

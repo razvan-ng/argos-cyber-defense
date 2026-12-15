@@ -22,6 +22,8 @@ Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coi
 - **Exploit-DB des de l'aplicació**: botó *Instal·la / Actualitza Exploit-DB* a la finestra de comprovació
   d'eines i a Quant a / Crèdits. Descarrega searchsploit i els índexs d'exploits (uns 11 MB) a la carpeta
   de l'usuari, sense permisos d'administrador.
+- **Contrasenya de sudo en una finestra**: si SentinelX s'obre des del menú d'aplicacions (sense terminal),
+  les opcions *Usar sudo* demanen la contrasenya amb una finestra pròpia.
 - Les notes de cada release de GitHub són l'apartat de la versió d'aquest registre de canvis.
 
 ## [2.9.1] - 2026-12

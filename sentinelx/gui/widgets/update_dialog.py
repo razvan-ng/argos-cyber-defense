@@ -12,7 +12,8 @@ from gui.theme import APP_VERSION, COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMA
 
 def _plain(markdown):
     """Notes de la release (Markdown de CHANGELOG.md) en text llegible."""
-    text = re.sub(r"^#+\s*", "", markdown, flags=re.M)
+    text = re.sub(r"\n[ \t]+(?=\S)", " ", markdown)  # línies partides d'una mateixa entrada
+    text = re.sub(r"^#+\s*", "", text, flags=re.M)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     return text.replace("**", "").replace("`", "").replace("*", "").strip()
 

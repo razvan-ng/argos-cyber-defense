@@ -1,4 +1,5 @@
 """Finestra principal de SentinelX Audit Suite."""
+import os
 import sys
 import threading
 import tkinter
@@ -169,5 +170,10 @@ class SentinelXApp(ctk.CTk):
 
 
 def run():
+    # Sense terminal (obert des del menú d'aplicacions), sudo demana la contrasenya amb una finestra
+    if not sys.stdin or not sys.stdin.isatty():
+        os.environ["PATH"] = resource_path(os.path.join("utils", "bin")) + os.pathsep + os.environ.get("PATH", "")
+        os.environ.setdefault("SUDO_ASKPASS", resource_path(os.path.join("utils", "askpass.sh")))
+        os.environ["SENTINELX_PYTHON"] = sys.executable
     app = SentinelXApp()
     app.mainloop()

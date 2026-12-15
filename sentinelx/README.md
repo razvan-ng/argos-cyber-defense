@@ -151,11 +151,10 @@ sudo apt install -y exploitdb ufw
 > Després de qualsevol de les dues opcions, comprova amb `searchsploit -h` que l'ordre
 > respon correctament; SentinelX el detectarà automàticament al següent inici (health check).
 
-> **Nota sobre privilegis:** la detecció de sistema operatiu (`-O`) i la comprovació del
-> tallafocs (`ufw status`) requereixen privilegis d'administrador. Si l'aplicació no s'executa
-> amb `sudo`, aquestes funcions concretes poden fallar; la resta de mòduls (descobriment,
-> escaneig de serveis, auditoria de sistema, CVE, informes) funcionen sense privilegis elevats.
-> Es recomana executar l'aplicació sencera amb `sudo` quan es necessitin aquestes funcions.
+> **Nota sobre privilegis:** la detecció de sistema operatiu (`-O`), l'escaneig UDP, l'escaneig NSE
+> amb *Usar sudo* i la comprovació del tallafocs (`ufw status`) requereixen privilegis d'administrador.
+> No cal obrir l'aplicació amb `sudo`: aquestes opcions demanen la contrasenya al terminal o, si
+> SentinelX s'ha obert des del menú d'aplicacions, amb una finestra (`utils/askpass.py`).
 
 ## 3. Instal·lació i execució des del codi font
 
@@ -220,6 +219,7 @@ sentinelx/
 │   ├── widgets/                  # Consola, dependències, comparació i diàlegs del portal
 │   └── tabs/                     # Pestanyes: Tauler, Expedients, Reconeixement, OSINT, Xarxa, Sistema, CVE, Informes, Quant a
 └── utils/
+    ├── askpass.py                 # Finestra de contrasenya de sudo quan no hi ha terminal
     ├── shell.py                   # Execució asíncrona de comandes externes
     └── resources.py               # Resolució de rutes compatible amb PyInstaller
 ```

@@ -11,6 +11,7 @@ echo "==> Paquet instal·lat amb les seves dependències"
 PY=/opt/sentinelx/python/bin/python3
 cd /opt/sentinelx/app
 "$PY" -c "import customtkinter, impacket, nmap, psutil, reportlab, requests, shodan, ssh_audit, tkinter"
+test -x utils/bin/sudo && test -x utils/askpass.sh || { echo "Falta la finestra de contrasenya de sudo"; exit 1; }
 "$PY" - <<'EOF'
 from core import enum4linux, exploitdb, harvester
 from core.dependency_check import run_health_check, run_optional_check
