@@ -2,9 +2,24 @@
 
 Posa SentinelX en marxa a Ubuntu 24.04/26.04 en pocs minuts.
 
-> Descarrega la darrera versió des de
-> [GitHub Releases](https://github.com/razvan-ng/argos-cyber-defense/releases/latest)
-> i descomprimeix-la (`unzip sentinelx-audit-suite.zip && cd sentinelx-audit-suite`).
+## Instal·lació recomanada: paquet .deb
+
+Descarrega [`sentinelx_amd64.deb`](https://github.com/razvan-ng/argos-cyber-defense/releases/latest/download/sentinelx_amd64.deb)
+i instal·la'l (o fes-hi doble clic per obrir-lo amb el Centre d'aplicacions):
+
+```bash
+sudo apt install ./sentinelx_amd64.deb
+```
+
+Porta el seu propi Python i totes les eines (enum4linux, polenum, theHarvester); apt hi afegeix
+nmap, Samba, traceroute i ufw. Obre **SentinelX Audit Suite** des del menú d'aplicacions o amb
+`sentinelx`, i ves directament al pas 4. Les versions noves s'instal·len des de la mateixa aplicació.
+
+## Alternativa: des del .zip
+
+Descarrega la darrera versió des de
+[GitHub Releases](https://github.com/razvan-ng/argos-cyber-defense/releases/latest)
+i descomprimeix-la (`unzip sentinelx-audit-suite.zip && cd sentinelx-audit-suite`).
 
 ## 1. Instal·la les dependències del sistema
 

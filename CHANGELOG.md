@@ -9,6 +9,21 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.10.0] - 2026-12
+
+### Afegit
+- **Paquet .deb** (`sentinelx_<versió>_amd64.deb`) a cada release: SentinelX amb el seu propi Python i
+  totes les llibreries, enum4linux, polenum i theHarvester. nmap, Samba, traceroute i ufw s'instal·len
+  com a dependències. S'instal·la amb `sudo apt install ./sentinelx_<versió>_amd64.deb` o amb doble clic
+  (Centre d'aplicacions d'Ubuntu) i surt al menú d'aplicacions. Funciona a Ubuntu 24.04 o posterior (amd64).
+- **Actualització des de l'aplicació**: en obrir SentinelX es comprova si hi ha una versió nova i, si s'ha
+  instal·lat amb el .deb, es descarrega, se'n comprova el SHA-256 i s'instal·la (demana la contrasenya
+  d'administrador). Si s'ha instal·lat amb el .zip, l'avís porta a la descàrrega.
+- **Exploit-DB des de l'aplicació**: botó *Instal·la / Actualitza Exploit-DB* a la finestra de comprovació
+  d'eines i a Quant a / Crèdits. Descarrega searchsploit i els índexs d'exploits (uns 11 MB) a la carpeta
+  de l'usuari, sense permisos d'administrador.
+- Les notes de cada release de GitHub són l'apartat de la versió d'aquest registre de canvis.
+
 ## [2.9.1] - 2026-12
 
 ### Corregit

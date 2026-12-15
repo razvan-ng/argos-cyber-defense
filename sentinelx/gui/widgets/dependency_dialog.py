@@ -1,6 +1,9 @@
 """Finestra emergent de comprovació de dependències del sistema (health check)."""
+import threading
+
 import customtkinter as ctk
 
+from core import exploitdb
 from core.dependency_check import build_install_command, run_health_check, run_optional_check
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK
 
@@ -36,6 +39,10 @@ class DependencyDialog(ctk.CTkToplevel):
             button_frame, text="Continuar", command=self._continue,
             fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_PRIMARY_DARK,
         ).grid(row=0, column=1, padx=8)
+        self.edb_btn = ctk.CTkButton(
+            button_frame, text="Instal·la Exploit-DB", command=self._install_exploitdb, fg_color="transparent",
+            border_width=1, border_color=COLOR_PRIMARY_DARK, text_color=COLOR_PRIMARY_DARK,
+        )
 
         # També de baix a dalt: la comanda d'instal·lació i l'avís, i la llista d'eines omple el que queda
         self.install_box = ctk.CTkTextbox(self, height=56, font=("Consolas", 11))
@@ -84,6 +91,29 @@ class DependencyDialog(ctk.CTkToplevel):
             self.warning_label.configure(text="Totes les eines obligatòries estan disponibles.", text_color="#2E7D32")
             self.install_box.insert("1.0", "# Cap acció necessària")
         self.install_box.configure(state="disabled")
+        if optional_results["searchsploit"]["available"]:
+            self.edb_btn.grid_forget()
+        else:
+            self.edb_btn.grid(row=0, column=2, padx=8)
+
+    def _install_exploitdb(self):
+        self.edb_btn.configure(state="disabled", text="Descarregant...")
+
+        def worker():
+            try:
+                message, color = exploitdb.install_or_update(), "#2E7D32"
+            except exploitdb.ExploitDBError as exc:
+                message, color = str(exc), "#C62828"
+            self.after(0, lambda: self._exploitdb_done(message, color))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _exploitdb_done(self, message, color):
+        if not self.winfo_exists():
+            return
+        self.edb_btn.configure(state="normal", text="Instal·la Exploit-DB")
+        self._recheck()
+        self.warning_label.configure(text=message, text_color=color)
 
     def _render_tool_row(self, tool, info):
         color = "#2E7D32" if info["available"] else "#C62828"

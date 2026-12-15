@@ -2,8 +2,6 @@
 import sys
 import threading
 import tkinter
-import webbrowser
-from tkinter import messagebox
 
 import customtkinter as ctk
 
@@ -24,6 +22,7 @@ from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, apply_theme
 from gui.theme import COLOR_ACCENT, COLOR_BACKGROUND, COLOR_HEADER, FONT_DISPLAY_FAMILY
 from gui.theme import LOGO_ICON_ICO, LOGO_ICON_PNG, LOGO_SYMBOL_DARK, load_logo
 from gui.widgets.dependency_dialog import DependencyDialog
+from gui.widgets.update_dialog import UpdateDialog
 from utils.resources import resource_path
 
 TAB_DASHBOARD = "Tauler"
@@ -36,7 +35,7 @@ TAB_SMB = "Enumeració SMB"
 
 class SentinelXApp(ctk.CTk):
     def __init__(self):
-        super().__init__()
+        super().__init__(className="sentinelx")  # classe de finestra = StartupWMClass del .desktop
         apply_theme()
         self.configure(fg_color=COLOR_BACKGROUND)
         self.title(f"{APP_NAME} — {COMPANY_NAME}")
@@ -166,11 +165,7 @@ class SentinelXApp(ctk.CTk):
         threading.Thread(target=worker, daemon=True).start()
 
     def _notify_update(self, info):
-        if messagebox.askyesno(
-            "Versió nova de SentinelX",
-            f"Hi ha disponible SentinelX {info['latest']} (teniu la {APP_VERSION}).\n\nVoleu obrir la pàgina de descàrrega?",
-        ):
-            webbrowser.open(info["url"])
+        UpdateDialog(self, info)
 
 
 def run():

@@ -7,6 +7,7 @@ PATH abans de permetre executar els mòduls d'auditoria corresponents.
 import platform
 import shutil
 
+from core.exploitdb import find as find_searchsploit
 from core.harvester import find_executable as find_theharvester
 from core.enum4linux import find_command as find_enum4linux
 from core.ssh_audit import find_command as find_ssh_audit
@@ -36,6 +37,7 @@ OPTIONAL_TOOLS = {
     "searchsploit": {
         "description": "Cerca d'exploits coneguts (Exploit-DB) — opcional",
         "apt_package": "exploitdb",
+        "locate": find_searchsploit,  # el del sistema (Kali) o el que descarrega SentinelX
     },
     "ufw": {
         "description": "Consulta de l'estat del tallafocs — opcional",

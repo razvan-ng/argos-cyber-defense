@@ -74,7 +74,24 @@ no es bloquegi, amb una consola de logs en temps real i indicadors de progrés v
 
 ## 2. Requisits previs (Linux/Ubuntu)
 
-### Opció ràpida: script automàtic (recomanat)
+### Paquet .deb (recomanat)
+
+Cada [release](https://github.com/razvan-ng/argos-cyber-defense/releases/latest) inclou
+`sentinelx_<versió>_amd64.deb` (Ubuntu 24.04 o posterior, amd64), que porta el seu propi Python amb
+totes les llibreries, enum4linux, polenum i theHarvester. nmap, Samba, traceroute i ufw s'instal·len
+com a dependències:
+
+```bash
+sudo apt install ./sentinelx_amd64.deb   # o doble clic: Centre d'aplicacions d'Ubuntu
+sentinelx                                 # també al menú d'aplicacions
+```
+
+En obrir-lo, SentinelX comprova si hi ha una versió nova i la instal·la (demana la contrasenya
+d'administrador). Exploit-DB s'instal·la i s'actualitza des de la finestra de comprovació d'eines
+o des de Quant a / Crèdits. Per desinstal·lar-lo: `sudo apt remove sentinelx`. El paquet es genera
+amb [`packaging/build-deb.sh`](../packaging/build-deb.sh).
+
+### Des del .zip: script automàtic
 
 Per a Ubuntu 24.04 LTS / 26.04 LTS, el projecte inclou [install_dependencies.sh](install_dependencies.sh),
 que instal·la totes les eines de sistema, crea l'entorn virtual de Python i hi instal·la totes
@@ -113,9 +130,11 @@ sudo apt install -y exploitdb ufw
 > **`exploitdb` és opcional.** SentinelX funciona perfectament sense aquest paquet: només
 > s'omet l'enriquiment addicional "exploit conegut" a la pestanya de Vulnerabilitats (la
 > correlació de CVE via diccionari local i la consulta a la NVD API continuen funcionant amb
-> normalitat). Si `sudo apt install exploitdb` falla amb `Unable to locate package`, sol ser
+> normalitat). La manera més senzilla d'instal·lar-lo és el botó **Instal·la Exploit-DB** de la
+> finestra de comprovació d'eines (o de Quant a / Crèdits), que el descarrega a la carpeta de
+> l'usuari sense `sudo`. Si `sudo apt install exploitdb` falla amb `Unable to locate package`, sol ser
 > perquè el component `universe` del repositori no està habilitat o la versió d'Ubuntu és
-> antiga. Solucions, de més a menys senzilla:
+> antiga. Alternatives manuals:
 >
 > ```bash
 > # 1) Habilitar el repositori universe i tornar-ho a intentar
@@ -184,6 +203,7 @@ sentinelx/
 │   ├── system_audit.py           # Auditoria de host local (psutil, ufw) i reforçament
 │   ├── vuln_correlator.py        # Correlació CVE (local + NVD API + NSE)
 │   ├── exploit_intel.py          # Consulta d'exploits coneguts (searchsploit)
+│   ├── exploitdb.py              # Instal·lació i actualització d'Exploit-DB des de l'aplicació
 │   ├── shodan_intel.py           # Reconeixement passiu amb l'API de Shodan
 │   ├── harvester.py              # Cerca OSINT amb The Harvester (comanda i subprocess)
 │   ├── ai_assistant.py           # Assistent d'IA (Gemini): traducció, explicacions i informe per a l'empresa

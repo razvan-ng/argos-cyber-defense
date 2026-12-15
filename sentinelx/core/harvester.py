@@ -67,7 +67,8 @@ def supported_sources(executable):
         except (OSError, subprocess.TimeoutExpired):
             continue
         if result.returncode == 0 and result.stdout.strip():
-            return set(result.stdout.split()) | {"all"}
+            # la primera vegada, abans de la llista escriu «Created default proxies.yaml at ...»
+            return set(result.stdout.strip().splitlines()[-1].split()) | {"all"}
     return None
 
 

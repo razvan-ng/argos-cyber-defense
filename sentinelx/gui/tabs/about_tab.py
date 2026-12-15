@@ -8,10 +8,12 @@ import webbrowser
 
 import customtkinter as ctk
 
+from core import exploitdb
 from core.dependency_check import run_health_check, run_optional_check
 from core.updates import RELEASES_PAGE, UpdateCheckError, check_latest
 from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, COPYRIGHT, DOCUMENTATION_URL, PROJECT_LABEL
 from gui.theme import LOGO_HORIZONTAL, load_logo
+from gui.widgets.update_dialog import UpdateDialog
 
 TEAM_MEMBERS = [
     "Razvan-Andrei Nastasa Ghitau",
@@ -64,7 +66,14 @@ class AboutTab(ctk.CTkFrame):
         ).pack(pady=(0, 8))
         self.status_frame = ctk.CTkFrame(container)
         self.status_frame.pack(fill="x", padx=20, pady=(0, 8))
-        ctk.CTkButton(container, text="Tornar a comprovar", command=self._refresh_health).pack(pady=(0, 24))
+        ctk.CTkButton(container, text="Tornar a comprovar", command=self._refresh_health).pack(pady=(0, 16))
+
+        edb_row = ctk.CTkFrame(container, fg_color="transparent")
+        edb_row.pack(pady=(0, 24))
+        self.edb_label = ctk.CTkLabel(edb_row, text="", text_color="#5B6472")
+        self.edb_label.pack(side="left", padx=6)
+        self.edb_btn = ctk.CTkButton(edb_row, text="", command=self._update_exploitdb)
+        self.edb_btn.pack(side="left", padx=6)
 
         ctk.CTkLabel(
             container,
@@ -89,7 +98,8 @@ class AboutTab(ctk.CTkFrame):
             try:
                 info = check_latest(APP_VERSION)
                 if info["newer"]:
-                    text, color = f"Hi ha disponible la versió {info['latest']}. Descarregueu-la des de GitHub.", "#C62828"
+                    text, color = f"Hi ha disponible la versió {info['latest']}.", "#C62828"
+                    self.after(0, lambda: UpdateDialog(self.winfo_toplevel(), info))
                 else:
                     text, color = f"Teniu la darrera versió ({APP_VERSION}).", "#2E7D32"
             except UpdateCheckError as exc:
@@ -102,7 +112,36 @@ class AboutTab(ctk.CTkFrame):
         self.update_btn.configure(state="normal")
         self.update_label.configure(text=text, text_color=color)
 
+    def _show_exploitdb(self):
+        path = exploitdb.find()
+        if path and not exploitdb.is_local(path):
+            self.edb_label.configure(text=f"Exploit-DB: searchsploit del sistema ({path})")
+            self.edb_btn.pack_forget()
+            return
+        date = exploitdb.updated_on()
+        self.edb_label.configure(text_color="#5B6472", text=f"Exploit-DB: actualitzada el {date}" if date else
+                                 "Exploit-DB: no instal·lada (marca les vulnerabilitats amb exploit públic)")
+        self.edb_btn.configure(state="normal", text="Actualitza Exploit-DB" if date else "Instal·la Exploit-DB")
+
+    def _update_exploitdb(self):
+        self.edb_btn.configure(state="disabled")
+        self.edb_label.configure(text="Descarregant Exploit-DB (uns 11 MB)...")
+
+        def worker():
+            try:
+                message, color = exploitdb.install_or_update(), "#2E7D32"
+            except exploitdb.ExploitDBError as exc:
+                message, color = str(exc), "#C62828"
+            self.after(0, lambda: self._exploitdb_done(message, color))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _exploitdb_done(self, message, color):
+        self._refresh_health()
+        self.edb_label.configure(text=message, text_color=color)
+
     def _refresh_health(self):
+        self._show_exploitdb()
         for widget in self.status_frame.winfo_children():
             widget.destroy()
 
