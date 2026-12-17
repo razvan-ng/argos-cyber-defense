@@ -19,7 +19,7 @@ import re
 import requests
 
 from core import argos_api
-from core.models import Severity
+from core.models import POSSIBLE, Severity
 from core.portal_client import settings_path as portal_settings_path
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -265,7 +265,7 @@ class AIAssistant:
                         "equip": anonymizer.alias(host.ip),
                         "servei": f"{service.port}/{service.protocol} {service.product} {service.version}".strip(),
                         "descripcio": anonymizer.hide(vuln.description[:400]),
-                        "exploit_public": vuln.exploit_available,
+                        "exploit_public": vuln.exploit_available, "fiabilitat": vuln.confidence,
                     })
         for vuln in session.hardening_findings:
             findings.append({"gravetat": vuln.severity.value, "cvss": vuln.cvss_score, "cve": vuln.cve_id,
@@ -273,7 +273,7 @@ class AIAssistant:
                              "descripcio": anonymizer.hide(vuln.description[:400]), "exploit_public": False})
         order = {sev.value: i for i, sev in enumerate([Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM,
                                                         Severity.LOW, Severity.INFO])}
-        findings.sort(key=lambda f: (order.get(f["gravetat"], 9), not f["exploit_public"]))
+        findings.sort(key=lambda f: (order.get(f["gravetat"], 9), f.get("fiabilitat") == POSSIBLE, not f["exploit_public"]))
         counts = {}
         for finding in findings:
             counts[finding["gravetat"]] = counts.get(finding["gravetat"], 0) + 1
@@ -298,7 +298,8 @@ class AIAssistant:
             "- \"recomanacions\": llista de 3-6 recomanacions generals;\n"
             "- \"glossari\": llista de 3-6 objectes amb \"terme\" i \"definicio\" per als termes tècnics que "
             "facis servir.\n"
-            "Si no hi ha cap troballa, digues-ho clarament i fes recomanacions de manteniment.\n\n"
+            "Si no hi ha cap troballa, digues-ho clarament i fes recomanacions de manteniment. Les troballes amb "
+            "\"fiabilitat\": \"Possible\" no estan comprovades: presenta-les com a riscos a verificar, no com a fets.\n\n"
             + json.dumps(data, ensure_ascii=False)
         )
         result = self._generate(prompt, temperature=0.3)

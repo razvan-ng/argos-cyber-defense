@@ -31,7 +31,7 @@ from core.report_generator import ReportGenerator
 from core.session_io import compare_sessions, session_from_report_data, session_to_dict
 from gui.theme import (
     APP_NAME, APP_VERSION, COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY_DARK,
-    COLOR_SUCCESS, COLOR_TEXT_MUTED, COMPANY_NAME, FONT_DISPLAY_FAMILY, PORTAL_URL,
+    COLOR_SUCCESS, COLOR_TEXT_MUTED, COLOR_WARNING, COMPANY_NAME, FONT_DISPLAY_FAMILY, PORTAL_URL,
 )
 from gui.widgets.table import Table
 from gui.widgets.diff_dialog import DiffDialog
@@ -505,7 +505,10 @@ class PortalTab(ctk.CTkFrame):
                          else ", sense l'informe per a l'empresa." if with_pdf else "."))
             if not quiet:
                 self._manual_sync_hash = session_hash
-                self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
+                if report.get("te_pdf_empresa"):
+                    self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
+                else:  # la IA no ha respost: que es vegi, i es pot tornar a sincronitzar
+                    self._sync_status(f"Sincronitzat a les {now}, sense l'informe per a l'empresa", COLOR_WARNING)
             self.refresh()
             if publish:
                 url = report.get("url_admin") or report.get("url_client")

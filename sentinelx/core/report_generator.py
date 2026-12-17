@@ -223,7 +223,7 @@ class ReportGenerator:
             f'<td><span class="sev-dot" style="background:{color}"></span>{vuln.severity.value}</td>'
             f"<td>{host.ip} ({host.hostname or 's/n'})</td>"
             f"<td>{service_label}</td>"
-            f"<td>{vuln.cve_id}</td>"
+            f"<td>{vuln.cve_id}<br><small>{vuln.confidence}</small></td>"
             f"<td>{vuln.description} {exploit_badge}</td>"
             f"<td>{vuln.recommendation}</td>"
             "</tr>"
@@ -311,7 +311,7 @@ class ReportGenerator:
         story.append(Spacer(1, 16))
 
         story.append(Paragraph("Matriu de Troballes i Vulnerabilitats", heading_style))
-        finding_data = [["Gravetat", "Equip", "Servei", "CVE", "Descripció"]]
+        finding_data = [["Gravetat", "Equip", "Servei", "CVE", "Fiabilitat", "Descripció"]]
         for host, service, vuln in findings_sorted:
             finding_data.append(
                 [
@@ -319,12 +319,13 @@ class ReportGenerator:
                     host.ip,
                     f"{service.port}/{service.protocol}",
                     vuln.cve_id,
+                    vuln.confidence or "-",
                     cell(vuln.description, 300),
                 ]
             )
         if len(finding_data) == 1:
-            finding_data.append(["-", "-", "-", "-", "Cap vulnerabilitat detectada."])
-        story.append(self._styled_table(finding_data, [20 * mm, 25 * mm, 25 * mm, 30 * mm, 70 * mm]))
+            finding_data.append(["-", "-", "-", "-", "-", "Cap vulnerabilitat detectada."])
+        story.append(self._styled_table(finding_data, [18 * mm, 24 * mm, 20 * mm, 28 * mm, 20 * mm, 60 * mm]))
         story.append(Spacer(1, 16))
 
         story.append(Paragraph("Reforçament del Sistema Local (Hardening)", heading_style))
@@ -546,6 +547,9 @@ class ReportGenerator:
             "auditories_ssh": self.session.ssh_audits,
             "enumeracions_smb": [{k: v for k, v in r.items() if k != "sortida"} for r in self.session.smb_enums],
             "pla_millora": list(IMPROVEMENT_PLAN),
+            # Per a la reauditoria: no es tornen a comptar (el portal no els mostra)
+            "falsos_positius": [{"ip": ip, "port": port, "protocol": protocol, **self._vulnerability_data(v)}
+                                for ip, port, protocol, v in self.session.false_positives],
             "total_troballes": len(findings) + len(self.session.hardening_findings),
         }
 
@@ -594,6 +598,7 @@ class ReportGenerator:
             "font_exploit": v.exploit_source,
             "recomanacio": v.recommendation,
             "referencia": v.reference_url,
+            "fiabilitat": v.confidence,
         }
 
     def generate_csv(self, output_path):
@@ -605,7 +610,8 @@ class ReportGenerator:
 
         with open(output_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["Gravetat", "Equip", "Servei", "CVE", "Descripció", "Exploit conegut", "Recomanació"])
+            writer.writerow(["Gravetat", "Equip", "Servei", "CVE", "Fiabilitat", "Descripció", "Exploit conegut",
+                             "Recomanació"])
             for host, service, vuln in findings_sorted:
                 writer.writerow(
                     [
@@ -613,6 +619,7 @@ class ReportGenerator:
                         host.ip,
                         f"{service.port}/{service.protocol} {service.product or service.service_name}",
                         vuln.cve_id,
+                        vuln.confidence,
                         vuln.description,
                         "Sí" if vuln.exploit_available else "No",
                         vuln.recommendation,
@@ -620,7 +627,8 @@ class ReportGenerator:
                 )
             for vuln in self.session.hardening_findings:
                 writer.writerow(
-                    [vuln.severity.value, "Sistema Local", "-", vuln.cve_id, vuln.description, "No", vuln.recommendation]
+                    [vuln.severity.value, "Sistema Local", "-", vuln.cve_id, vuln.confidence, vuln.description, "No",
+                     vuln.recommendation]
                 )
         return output_path
 

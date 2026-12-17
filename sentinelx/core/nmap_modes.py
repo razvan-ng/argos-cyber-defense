@@ -16,6 +16,7 @@ import re
 import time
 
 from core.models import HostResult, ServiceInfo, Severity, Vulnerability
+from core.vuln_correlator import version_confidence
 from core.vuln_correlator import VulnerabilityCorrelator
 
 try:
@@ -232,6 +233,7 @@ def parse_vulners(output, product="", version=""):
             recommendation=f"Comprovar si {cve} afecta de veritat l'equip (vulners només compara el número de "
                            "versió i distribucions com Ubuntu corregeixen errors sense canviar-lo) i, si és així, "
                            f"actualitzar {software}.",
+            confidence=version_confidence(product, version),
         ))
     return vulns
 

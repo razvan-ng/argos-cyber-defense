@@ -10,6 +10,7 @@ Amb l'assistent d'IA configurat (pestanya Quant a), les descripcions que arriben
 castellà es tradueixen al català i cada troballa es pot explicar en llenguatge senzill.
 """
 import threading
+import tkinter as tk
 from tkinter import messagebox
 
 import customtkinter as ctk
@@ -18,11 +19,15 @@ from core import cancel as stoppable
 from core.ai_assistant import AIAssistant, AIError, Anonymizer, is_configured, load_config
 from core.network_scanner import NetworkScanner
 from core.vuln_correlator import VulnerabilityCorrelator
-from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK, COLOR_SUCCESS, SEVERITY_COLORS
+from gui.theme import (
+    COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK, COLOR_SUCCESS, COLOR_TEXT_MUTED, SEVERITY_COLORS,
+)
 from gui.widgets.table import Table
 from gui.widgets.ai_dialogs import ExplanationDialog
 from gui.widgets.log_console import LogConsole
 from gui.widgets.row_detail import row_detail
+
+FALSE_POSITIVE = "Fals positiu"
 
 
 class VulnTab(ctk.CTkFrame):
@@ -99,22 +104,25 @@ class VulnTab(ctk.CTkFrame):
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=12, pady=6)
 
-        columns = ("severity", "host", "service", "cve", "exploit", "description")
+        columns = ("severity", "host", "service", "cve", "exploit", "confidence", "description")
         self.tree = Table(body, columns=columns, show="headings", height=10)
         row_detail(body, self.tree, self._detail_text).pack(side="bottom", fill="x", padx=8, pady=(4, 0))
         headings = {
             "severity": "Gravetat", "host": "Equip", "service": "Servei",
-            "cve": "CVE", "exploit": "Exploit", "description": "Descripció",
+            "cve": "CVE", "exploit": "Exploit", "confidence": "Fiabilitat", "description": "Descripció",
         }
-        widths = {"severity": 90, "host": 130, "service": 190, "cve": 140, "exploit": 90, "description": 300}
+        widths = {"severity": 90, "host": 130, "service": 190, "cve": 140, "exploit": 70, "confidence": 100,
+                  "description": 300}
         for col in columns:
             self.tree.heading(col, text=headings[col])
             self.tree.column(col, width=widths[col])
         self.tree.pack(fill="both", expand=True, padx=4, pady=(4, 0))
         self.tree.bind("<Double-1>", lambda _e: self._explain_selected())
+        self.tree.bind("<Button-3>", self._row_menu)
 
         for sev, color in SEVERITY_COLORS.items():
             self.tree.tag_configure(sev, foreground=color)
+        self.tree.tag_configure(FALSE_POSITIVE, foreground=COLOR_TEXT_MUTED)
 
 
     def _status(self, text, color=None):
@@ -179,6 +187,8 @@ class VulnTab(ctk.CTkFrame):
             # Es conserven les troballes dels escanejos actius (NSE, vulners) que la correlació no troba
             new_ids = {v.cve_id for v in findings}
             service.vulnerabilities = findings + [v for v in service.vulnerabilities if v.cve_id not in new_ids]
+            self.app_state.apply_false_positives()
+            findings = [v for v in findings if any(v is x for x in service.vulnerabilities)]
             total_findings += len(findings)
             foreign.extend(v for v in findings if not correlator.is_local_text(v))
             for vuln in findings:
@@ -211,11 +221,36 @@ class VulnTab(ctk.CTkFrame):
         ip, service_label, vuln = ref
         return f"{vuln.cve_id} | {ip} | {service_label}: {vuln.description}"
 
-    @staticmethod
-    def _row_values(ref):
+    def _row_values(self, ref):
         ip, service_label, vuln = ref
         exploit_text = "SÍ ⚠" if vuln.exploit_available else "No"
-        return (vuln.severity.value, ip, service_label, vuln.cve_id, exploit_text, vuln.description)
+        confidence = FALSE_POSITIVE if self.app_state.is_false_positive(vuln) else vuln.confidence or "-"
+        return (vuln.severity.value, ip, service_label, vuln.cve_id, exploit_text, confidence, vuln.description)
+
+    @staticmethod
+    def _row_tag(values):
+        return FALSE_POSITIVE if values[5] == FALSE_POSITIVE else values[0]
+
+    def _row_menu(self, event):
+        item = self.tree.identify_row(event.y)
+        ref = self._row_refs.get(item)
+        if ref is None:
+            return
+        self.tree.selection_set(item)
+        vuln = ref[2]
+        marked = self.app_state.is_false_positive(vuln)
+        menu = tk.Menu(self, tearoff=0)
+        menu.add_command(label="Desmarca el fals positiu" if marked else "Marca com a fals positiu",
+                         command=lambda: self._toggle_false_positive(vuln, marked))
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _toggle_false_positive(self, vuln, marked):
+        if marked:
+            self.app_state.unmark_false_positive(vuln)
+        else:
+            self.app_state.mark_false_positive(vuln)
+        self.log_console.log(f"{vuln.cve_id}: {'ja no és' if marked else 'marcat com a'} fals positiu.")
+        self.sync_with_session()
 
     # ------------------------------------------------------------------ #
     # Assistent d'IA: traducció i explicacions
@@ -372,7 +407,7 @@ class VulnTab(ctk.CTkFrame):
         values = self._row_values(ref)
         self._all_rows.append((values, ref))
         if self._matches_filter(values):
-            self._row_refs[self.tree.insert("", "end", values=values, tags=(values[0],))] = ref
+            self._row_refs[self.tree.insert("", "end", values=values, tags=(self._row_tag(values),))] = ref
 
     def sync_with_session(self):
         """Mostra totes les troballes de la sessió (p. ex. les de la modalitat 4 de l'Auditoria de Xarxa)."""
@@ -383,6 +418,9 @@ class VulnTab(ctk.CTkFrame):
                 for vuln in service.vulnerabilities:
                     ref = (host.ip, label, vuln)
                     self._all_rows.append((self._row_values(ref), ref))
+        for ip, port, protocol, vuln in self.app_state.session.false_positives:  # al final, en gris
+            ref = (ip, f"{port}/{protocol}", vuln)
+            self._all_rows.append((self._row_values(ref), ref))
         self._apply_filter()
 
     def _refresh_rows(self):
@@ -402,7 +440,7 @@ class VulnTab(ctk.CTkFrame):
         self._row_refs.clear()
         for values, ref in self._all_rows:
             if self._matches_filter(values):
-                self._row_refs[self.tree.insert("", "end", values=values, tags=(values[0],))] = ref
+                self._row_refs[self.tree.insert("", "end", values=values, tags=(self._row_tag(values),))] = ref
 
     def _clear_filter(self):
         self.filter_entry.delete(0, "end")

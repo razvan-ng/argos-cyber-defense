@@ -22,6 +22,7 @@ def _vulnerability_to_dict(v):
         "exploit_available": v.exploit_available,
         "exploit_source": v.exploit_source,
         "recommendation": v.recommendation,
+        "confidence": v.confidence,
     }
 
 
@@ -39,6 +40,7 @@ def _vulnerability_from_dict(d):
         exploit_available=d.get("exploit_available", False),
         exploit_source=d.get("exploit_source", ""),
         recommendation=d.get("recommendation", ""),
+        confidence=d.get("confidence", ""),
     )
 
 
@@ -109,6 +111,8 @@ def session_to_dict(session):
         "hardening_findings": [_vulnerability_to_dict(v) for v in session.hardening_findings],
         "ssh_audits": session.ssh_audits,
         "smb_enums": session.smb_enums,
+        "false_positives": [{"ip": ip, "port": port, "protocol": protocol, "vulnerability": _vulnerability_to_dict(v)}
+                            for ip, port, protocol, v in session.false_positives],
     }
 
 
@@ -121,6 +125,8 @@ def session_from_dict(data):
     session.hardening_findings = [_vulnerability_from_dict(v) for v in data.get("hardening_findings", [])]
     session.ssh_audits = data.get("ssh_audits", [])
     session.smb_enums = data.get("smb_enums", [])
+    session.false_positives = [(f["ip"], f["port"], f["protocol"], _vulnerability_from_dict(f["vulnerability"]))
+                               for f in data.get("false_positives", [])]
     return session
 
 
@@ -238,6 +244,7 @@ def session_from_report_data(data):
             exploit_available=bool(d.get("exploit_conegut", False)),
             exploit_source=d.get("font_exploit", ""),
             recommendation=d.get("recomanacio", ""),
+            confidence=d.get("fiabilitat", ""),
         )
 
     session = AuditSession()
@@ -263,4 +270,6 @@ def session_from_report_data(data):
         TracerouteHop(hop_number=int(t.get("salt", 0) or 0), ip=t.get("ip", ""), hostname=t.get("hostname", ""), rtt_ms=t.get("rtt_ms"))
         for t in data.get("tracat_ruta", [])
     ]
+    session.false_positives = [(f.get("ip", ""), int(f.get("port", 0) or 0), f.get("protocol", "tcp"), vulnerability(f))
+                               for f in data.get("falsos_positius", [])]
     return session

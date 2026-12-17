@@ -22,10 +22,12 @@ import time
 import requests
 
 from core.exploit_intel import ExploitIntelligence
-from core.models import Severity, Vulnerability
+from core.models import CONFIRMED, POSSIBLE, PROBABLE, Severity, Vulnerability
 from utils.resources import resource_path
 
 _CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
+# Les distribucions corregeixen errors sense canviar el número de versió (backports)
+_BACKPORT_RE = re.compile(r"ubuntu|debian|deb\d|\bel\d|centos|red ?hat|rhel|fedora|suse", re.IGNORECASE)
 
 SEVERITY_MAP = {
     "CRITICAL": Severity.CRITICAL,
@@ -46,6 +48,70 @@ NVD_TIMEOUT = 20
 # Sense clau, la NVD admet 5 consultes cada 30 s; si se'n fan més, respon 429
 NVD_WINDOW_S = 30
 NVD_MAX_REQUESTS = 5
+NVD_MAX_RESULTS = 5  # per servei, després de descartar els CVE d'altres versions
+
+
+def version_interval(text):
+    """Versions que pot voler dir un número: «2.4.66» → [2.4.66, 2.4.67), «4» → [4, 5).
+
+    Retorna (des_de, fins_a, precisa) amb tuples de 4 xifres, o None si no hi ha cap número.
+    """
+    token = (text or "").split()[0] if (text or "").strip() else ""
+    parts = [int(p) for p in re.findall(r"\d+", token)[:4]]
+    if not parts:
+        return None
+    pad = lambda xs: tuple(xs + [0] * (4 - len(xs)))  # noqa: E731
+    return pad(parts), pad(parts[:-1] + [parts[-1] + 1]), len(parts) >= 2 and "x" not in token.lower()
+
+
+def nvd_affects(item, product, version):
+    """Si la versió detectada és dins de les versions afectades segons la NVD.
+
+    None quan la NVD encara no indica les versions del producte (CVE sense analitzar).
+    """
+    detected = version_interval(version)
+    if detected is None:
+        return None
+    lo, hi, precise = detected
+    words = (product or "").lower()
+    relevant = False
+    for config in item.get("cve", {}).get("configurations", []):
+        for node in config.get("nodes", []):
+            for match in node.get("cpeMatch", []):
+                fields = match.get("criteria", "").split(":")
+                if not match.get("vulnerable") or len(fields) < 7:
+                    continue
+                # Només els CPE del mateix producte (no els dels sistemes operatius que l'inclouen)
+                if not any(len(t) >= 4 and t in words for t in re.split(r"[_\-]", f"{fields[3]}_{fields[4]}")):
+                    continue
+                relevant = True
+                if fields[5] not in ("*", "-", ""):
+                    exact = version_interval(fields[5] + (fields[6] if fields[6] not in ("*", "-") else ""))
+                    if exact and lo < exact[1] and exact[0] < hi:
+                        return True
+                    continue
+                bounds = {k: version_interval(match[k])[0] for k in (
+                    "versionStartIncluding", "versionStartExcluding", "versionEndIncluding", "versionEndExcluding")
+                    if version_interval(match.get(k))}
+                if "versionStartIncluding" in bounds and not hi > bounds["versionStartIncluding"]:
+                    continue
+                if "versionStartExcluding" in bounds and not (
+                        lo > bounds["versionStartExcluding"] or (not precise and hi > bounds["versionStartExcluding"])):
+                    continue
+                if "versionEndIncluding" in bounds and not lo <= bounds["versionEndIncluding"]:
+                    continue
+                if "versionEndExcluding" in bounds and not lo < bounds["versionEndExcluding"]:
+                    continue
+                return True
+    return False if relevant else None
+
+
+def version_confidence(product, version, in_range=True):
+    """PROBABLE si la versió és precisa i no és d'un paquet de distribució; si no, POSSIBLE."""
+    detected = version_interval(version)
+    if not in_range or detected is None or not detected[2] or _BACKPORT_RE.search(f"{product} {version}"):
+        return POSSIBLE
+    return PROBABLE
 
 
 class VulnerabilityCorrelator:
@@ -88,6 +154,7 @@ class VulnerabilityCorrelator:
                     exploit_available=False,
                     exploit_source="",
                     recommendation="Substituir per una alternativa xifrada del protocol (SSH, SFTP, HTTPS, etc.).",
+                    confidence=CONFIRMED,
                 )
             )
 
@@ -136,6 +203,7 @@ class VulnerabilityCorrelator:
                     exploit_available=entry.get("exploit_available", False),
                     exploit_source=entry.get("exploit_source", ""),
                     recommendation=entry.get("recommendation", ""),
+                    confidence=version_confidence(product, version),
                 )
             )
         return findings
@@ -145,7 +213,19 @@ class VulnerabilityCorrelator:
         if query not in self._nvd_cache:
             # També es desa el resultat buit d'un error: no es torna a esperar per al mateix servei
             self._nvd_cache[query] = self._fetch_nvd(query, on_log)
-        return [self._vulnerability_from_nvd_item(item) for item in self._nvd_cache[query]]
+        result, discarded = [], 0
+        for item in self._nvd_cache[query]:
+            affects = nvd_affects(item, product, version)
+            if affects is False:
+                discarded += 1
+                continue
+            vuln = self._vulnerability_from_nvd_item(item)
+            vuln.confidence = version_confidence(product, version, affects is True)
+            result.append(vuln)
+        result.sort(key=lambda v: (v.confidence != PROBABLE, -(v.cvss_score or 0)))
+        if discarded and on_log:
+            on_log(f"NVD: {discarded} CVE descartat(s) per a «{query}»: no afecten aquesta versió.")
+        return result[:NVD_MAX_RESULTS]
 
     def _fetch_nvd(self, query, on_log):
         for attempt in range(2):
@@ -153,7 +233,7 @@ class VulnerabilityCorrelator:
             if self.cancel is not None and self.cancel.is_set():
                 return []
             try:
-                response = requests.get(NVD_API_URL, params={"keywordSearch": query, "resultsPerPage": 5},
+                response = requests.get(NVD_API_URL, params={"keywordSearch": query, "resultsPerPage": 20},
                                         timeout=NVD_TIMEOUT)
             except requests.RequestException as exc:
                 problem = f"no respon ({exc.__class__.__name__})"
@@ -234,6 +314,7 @@ class VulnerabilityCorrelator:
                 "Troballa confirmada activament per un script NSE de nmap: verificar "
                 "manualment i aplicar el pedaç o la mitigació corresponent com més aviat millor."
             ),
+            confidence=CONFIRMED,
         )
 
     @staticmethod

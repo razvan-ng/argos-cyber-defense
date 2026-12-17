@@ -9,6 +9,16 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.13.0] - 2026-12
+
+### Afegit
+- Columna «Fiabilitat» a Vulnerabilitats i CVE, als informes i al portal: Confirmada, Probable o Possible.
+- Botó dret sobre una troballa: «Marca com a fals positiu». No surt als informes i a la reauditoria ja ve marcada.
+
+### Canviat
+- Les CVE de la NVD que no afecten la versió detectada es descarten.
+- La sincronització avisa si s'ha fet sense l'informe per a l'empresa.
+
 ## [2.12.5] - 2026-12
 
 ### Canviat

@@ -12,6 +12,10 @@ class Severity(Enum):
     INFO = "Informativa"
 
 
+# Fiabilitat d'una troballa: comprovada directament, versió dins del rang afectat, o no es pot assegurar
+CONFIRMED, PROBABLE, POSSIBLE = "Confirmada", "Probable", "Possible"
+
+
 @dataclass
 class Vulnerability:
     cve_id: str
@@ -22,6 +26,7 @@ class Vulnerability:
     exploit_available: bool = False
     exploit_source: str = ""
     recommendation: str = ""
+    confidence: str = ""  # CONFIRMED, PROBABLE o POSSIBLE ("" en sessions antigues)
 
 
 @dataclass
@@ -62,3 +67,5 @@ class AuditSession:
     hardening_findings: List[Vulnerability] = field(default_factory=list)
     ssh_audits: List[dict] = field(default_factory=list)  # auditories SSH (core/ssh_audit.py)
     smb_enums: List[dict] = field(default_factory=list)  # enumeracions SMB amb enum4linux (core/enum4linux.py)
+    # Troballes marcades com a fals positiu: (ip, port, protocol, Vulnerability). No surten als informes.
+    false_positives: List[tuple] = field(default_factory=list)
