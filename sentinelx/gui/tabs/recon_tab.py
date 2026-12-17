@@ -79,8 +79,6 @@ class ReconTab(ctk.CTkFrame):
         head.grid(row=0, column=0, columnspan=5, sticky="ew", padx=16, pady=(10, 4))
         ctk.CTkLabel(head, text="Reconeixement passiu", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(side="left")
-        ctk.CTkLabel(head, text="   Les dades són les que Shodan ja té indexades: no s'envia cap paquet a l'objectiu.",
-                     text_color=COLOR_TEXT_MUTED).pack(side="left")
 
         ctk.CTkLabel(query_card, text="IP pública:").grid(row=1, column=0, sticky="w", padx=(16, 8), pady=4)
         self.ip_entry = ctk.CTkEntry(query_card, width=220, placeholder_text="ex. 45.33.32.156")

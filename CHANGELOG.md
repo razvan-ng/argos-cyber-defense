@@ -9,6 +9,20 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.10.2] - 2026-12
+
+### Millorat
+- **Detall sencer de la fila seleccionada** a les taules d'Auditoria SSH, Enumeració SMB i Vulnerabilitats:
+  el text que no hi cap (descripcions, notes d'ssh-audit) surt complet a sota de la taula.
+- **Vulnerabilitats**: la línia d'estat diu quin servei s'analitza (p. ex. «servei 2 de 3»), quan la IA està
+  traduint i, en verd, quan l'anàlisi o l'escaneig NSE han acabat i amb quantes troballes.
+- **Informe per a l'empresa (IA)**: barra de progrés i comptador de segons mentre la IA redacta, i missatge en
+  verd amb la ruta del PDF quan acaba.
+
+### Eliminat
+- La guia «Primers Passos» del Tauler i els textos explicatius sobrers de les pestanyes (SMB, OSINT,
+  Reconeixement passiu, Reforçament, Informes, Expedients i Quant a).
+
 ## [2.10.1] - 2026-12
 
 ### Millorat

@@ -59,11 +59,6 @@ class AboutTab(ctk.CTkFrame):
         ctk.CTkLabel(container, text="Estat del Sistema (Diagnòstic)", font=("Segoe UI", 16, "bold")).pack(
             pady=(28, 8)
         )
-        ctk.CTkLabel(
-            container,
-            text="Comprovació de les eines externes de què depèn SentinelX, disponible en qualsevol moment.",
-            text_color="#5B6472",
-        ).pack(pady=(0, 8))
         self.status_frame = ctk.CTkFrame(container)
         self.status_frame.pack(fill="x", padx=20, pady=(0, 8))
         ctk.CTkButton(container, text="Tornar a comprovar", command=self._refresh_health).pack(pady=(0, 16))

@@ -112,16 +112,6 @@ class SystemTab(ctk.CTkFrame):
     # Reforçament (hardening)
     # ------------------------------------------------------------------ #
     def _build_hardening_tab(self, parent):
-        info = ctk.CTkLabel(
-            parent,
-            text=(
-                "Comprova actualitzacions pendents, binaris amb bit SUID/SGID, comptes addicionals "
-                "amb privilegis de root i comptes sense contrasenya. Algunes comprovacions requereixen "
-                "privilegis d'administrador per ser completes."
-            ),
-            wraplength=900, justify="left", anchor="w",
-        )
-        info.pack(fill="x", padx=8, pady=(8, 4))
 
         self.hardening_btn = ctk.CTkButton(
             parent, text="Executar Auditoria de Reforçament", command=self._run_hardening_audit

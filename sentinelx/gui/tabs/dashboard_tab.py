@@ -14,23 +14,6 @@ from gui.theme import (
     FONT_DISPLAY_FAMILY, FONT_MONO_FAMILY, SEVERITY_COLORS, SEVERITY_TEXT_COLORS,
 )
 
-GUIDE_STEPS = [
-    "0. Expedients — inicia la sessió al portal d'Argos i obre l'expedient del client (o el fitxer d'expedient "
-    "descarregat de la web). Si ja té auditories, la nova serà una reauditoria amb el mateix objectiu.",
-    "1. Reconeixement passiu i OSINT — consulta a Shodan què se sap de l'objectiu a Internet (dominis, ports "
-    "oberts i serveis) i cerca amb The Harvester correus i subdominis del domini, sense enviar-hi cap paquet.",
-    "2. Auditoria de Xarxa — tria la modalitat d'escaneig amb Nmap: descobriment d'hosts, ports oberts, "
-    "serveis i versions o vulnerabilitats conegudes (scripts NSE).",
-    "3. Vulnerabilitats i CVE — correlaciona els serveis detectats amb CVEs coneguts i, si cal, "
-    "executa un escaneig actiu amb els scripts NSE de nmap per confirmar-les.",
-    "4. Sistema Local — audita el propi equip: processos, connexions, tallafocs i reforçament "
-    "(actualitzacions pendents, binaris SUID/SGID, comptes de risc).",
-    "5. Informes — genera l'informe final (HTML, PDF, JSON o CSV) amb el resum executiu, la "
-    "matriu de troballes i el pla de millora, i l'informe senzill per a l'empresa redactat amb IA.",
-    "6. Expedients — compara els resultats amb l'auditoria anterior i desa o publica l'auditoria "
-    "perquè el client la consulti a l'Àrea de clients de la web.",
-]
-
 # Text curt de l'etiqueta de gravetat quan la troballa no té puntuació CVSS
 SEVERITY_SHORT = {"Crítica": "CRÍT", "Alta": "ALTA", "Mitjana": "MITJ", "Baixa": "BAIXA", "Informativa": "INFO"}
 
@@ -99,8 +82,7 @@ class DashboardTab(ctk.CTkFrame):
         ).pack(side="left", padx=(18, 12), pady=14)
         ctk.CTkLabel(
             safe_mode_frame,
-            text="Amb el Mode Segur actiu, les accions més intrusives (escaneig complet de ports, "
-            "UDP, scripts actius de vulnerabilitats) demanen confirmació explícita.",
+            text="Demana confirmació abans de l'escaneig complet de ports, l'UDP i els scripts actius.",
             text_color=COLOR_TEXT_MUTED, wraplength=620, justify="left",
         ).pack(side="left", padx=(0, 18), pady=14)
 
@@ -108,23 +90,11 @@ class DashboardTab(ctk.CTkFrame):
         priority_frame = ctk.CTkFrame(body, fg_color="transparent")
         priority_frame.pack(fill="x", padx=16, pady=(0, 16))
         ctk.CTkLabel(
-            priority_frame, text="Prioritat de Remediació — Què cal arreglar primer?",
+            priority_frame, text="Què cal arreglar primer",
             font=(FONT_DISPLAY_FAMILY, 16, "bold"), text_color=COLOR_PRIMARY_DARK,
         ).pack(anchor="w", pady=(0, 8))
         self.priority_list = ctk.CTkFrame(priority_frame, fg_color="transparent")
         self.priority_list.pack(fill="x")
-
-        # Primers passos
-        guide_frame = ctk.CTkFrame(body, border_width=1, border_color=COLOR_BORDER)
-        guide_frame.pack(fill="x", padx=16, pady=(0, 16))
-        ctk.CTkLabel(
-            guide_frame, text="Primers Passos", font=(FONT_DISPLAY_FAMILY, 15, "bold"), text_color=COLOR_PRIMARY_DARK
-        ).pack(anchor="w", padx=18, pady=(14, 6))
-        for step in GUIDE_STEPS:
-            ctk.CTkLabel(
-                guide_frame, text=step, anchor="w", justify="left", wraplength=880, text_color=COLOR_TEXT_MUTED
-            ).pack(fill="x", padx=18, pady=3)
-        ctk.CTkLabel(guide_frame, text="", height=2).pack(pady=2)
 
         # Accessos directes
         actions_frame = ctk.CTkFrame(body, fg_color="transparent")

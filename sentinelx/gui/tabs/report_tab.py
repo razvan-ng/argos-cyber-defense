@@ -1,6 +1,7 @@
 """Pestanya del Generador d'Informes i Pla de Millora."""
 import os
 import threading
+import time
 import webbrowser
 from tkinter import filedialog, messagebox
 from urllib.parse import urlparse
@@ -30,12 +31,7 @@ class ReportTab(ctk.CTkFrame):
         frame.pack(padx=24, pady=24, fill="both", expand=True)
 
         ctk.CTkLabel(frame, text="Generador d'Informes d'Auditoria", font=("Segoe UI", 16, "bold")).pack(pady=(24, 8))
-        ctk.CTkLabel(
-            frame,
-            text="Genera un informe complet amb resum executiu, inventari d'equips, matriu de\n"
-            "troballes amb els seus codis CVE, reforçament del sistema local i un pla de millora.",
-            justify="center",
-        ).pack(pady=(0, 20))
+        ctk.CTkLabel(frame, text="").pack(pady=(0, 8))
 
         ctk.CTkLabel(frame, text="Objectiu de l'auditoria (nom/descripció):").pack(pady=(0, 4))
         self.target_entry = ctk.CTkEntry(frame, width=420, placeholder_text="ex. Xarxa interna 192.168.1.0/24")
@@ -79,12 +75,6 @@ class ReportTab(ctk.CTkFrame):
             portal_frame, text="Desa o publica a l'expedient", command=self._open_portal_tab, width=260,
             fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_PRIMARY_DARK,
         ).pack()
-        ctk.CTkLabel(
-            portal_frame,
-            text="Desa els resultats a l'expedient del client des de la pestanya Expedients:\n"
-            "el client els consultarà a l'Àrea de clients quan es publiquin.",
-            text_color="#5B6472", justify="center",
-        ).pack(pady=(6, 0))
 
         self.status_label = ctk.CTkLabel(frame, text="", text_color="#2E7D32", wraplength=560)
         self.status_label.pack(pady=(20, 0))
@@ -97,14 +87,8 @@ class ReportTab(ctk.CTkFrame):
                    "text_color": COLOR_PRIMARY_DARK}
         card = ctk.CTkFrame(parent, border_width=1, border_color=COLOR_BORDER)
         card.pack(pady=(24, 8), padx=20, fill="x")
-        ctk.CTkLabel(card, text="Informe senzill per a l'empresa (assistent d'IA)", font=("Segoe UI", 13, "bold"),
+        ctk.CTkLabel(card, text="Informe per a l'empresa (IA)", font=("Segoe UI", 13, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(anchor="w", padx=16, pady=(12, 2))
-        ctk.CTkLabel(
-            card, text="La IA (Google Gemini o, si no està disponible, la de Cloudflare) redacta un informe sense "
-            "tecnicismes per a la direcció de l'empresa (nivell de risc, riscos principals, què cal fer i glossari) i, "
-            "a la pestanya Vulnerabilitats, tradueix les descripcions al català i explica cada troballa.", text_color=COLOR_TEXT_MUTED, wraplength=640,
-            justify="left",
-        ).pack(anchor="w", padx=16)
 
         key_row = ctk.CTkFrame(card, fg_color="transparent")
         key_row.pack(fill="x", padx=16, pady=(10, 2))
@@ -122,6 +106,7 @@ class ReportTab(ctk.CTkFrame):
                         ).pack(anchor="w", padx=16, pady=(8, 2))
         self.ai_status = ctk.CTkLabel(card, text="", anchor="w", justify="left", wraplength=640)
         self.ai_status.pack(anchor="w", padx=16, pady=(2, 4))
+        self.ai_progress = ctk.CTkProgressBar(card, mode="indeterminate", width=300)  # visible mentre redacta
 
         self.company_btn = ctk.CTkButton(
             card, text="Genera l'informe per a l'empresa (PDF)", width=300, command=self._export_company_report,
@@ -135,15 +120,14 @@ class ReportTab(ctk.CTkFrame):
         if text:
             self.ai_status.configure(text=text, text_color=color or COLOR_TEXT_MUTED)
         elif config["source"] == "argos":
-            self.ai_status.configure(text="No cal cap clau: la IA es fa servir a través de l'API d'Argos. Si en "
-                                     "teniu una de pròpia, la podeu desar aquí.", text_color=COLOR_TEXT_MUTED)
+            self.ai_status.configure(text="Sense clau: es fa servir l'API d'Argos.", text_color=COLOR_TEXT_MUTED)
         elif config["api_key"]:
             origin = "variable d'entorn GEMINI_API_KEY" if config["source"] == "entorn" else "perfil de l'usuari, permisos 600"
             self.ai_status.configure(text=f"Clau desada ({mask_key(config['api_key'])}, {origin}). Model: {config['model']}.",
                                      text_color=COLOR_TEXT_MUTED)
         else:
-            self.ai_status.configure(text="No hi ha cap clau. Creeu-ne una a https://aistudio.google.com/apikey: es desa "
-                                     "al perfil de l'usuari, mai al codi ni a l'expedient.", text_color=COLOR_DANGER)
+            self.ai_status.configure(text="No hi ha cap clau. Creeu-ne una a https://aistudio.google.com/apikey.",
+                                     text_color=COLOR_DANGER)
 
     def _save_ai_key(self):
         key = self.ai_key_entry.get().strip()
@@ -188,7 +172,10 @@ class ReportTab(ctk.CTkFrame):
         client = (expedient.get("empresa") or {}).get("nom", "")
         session, anonymize = self.app_state.session, self.anonymize_var.get()
         self.company_btn.configure(state="disabled", text="La IA està redactant l'informe...")
-        self._refresh_ai_status("La IA està redactant l'informe senzill (pot trigar fins a un minut)...")
+        self.ai_progress.pack(before=self.company_btn, pady=(4, 2))
+        self.ai_progress.start()
+        self._ai_started = time.monotonic()
+        self._tick_company_report()
 
         def worker():
             try:
@@ -204,13 +191,23 @@ class ReportTab(ctk.CTkFrame):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _tick_company_report(self):
+        seconds = int(time.monotonic() - self._ai_started)
+        self._refresh_ai_status(f"La IA està redactant l'informe... {seconds} s (sol trigar menys d'un minut)",
+                                COLOR_PRIMARY_DARK)
+        self._ai_tick = self.after(1000, self._tick_company_report)
+
     def _company_report_done(self, path, error):
+        self.after_cancel(self._ai_tick)
+        self.ai_progress.stop()
+        self.ai_progress.pack_forget()
         self.company_btn.configure(state="normal", text="Genera l'informe per a l'empresa (PDF)")
         if error:
             self._refresh_ai_status(error, COLOR_DANGER)
             messagebox.showerror("Assistent d'IA", error)
             return
-        self._refresh_ai_status(f"Informe per a l'empresa generat: {path}", COLOR_SUCCESS)
+        seconds = int(time.monotonic() - self._ai_started)
+        self._refresh_ai_status(f"Informe enllestit en {seconds} s: {path}", COLOR_SUCCESS)
         self._set_status(f"Informe per a l'empresa generat: {path}")
         if messagebox.askyesno("Obrir informe", "Vols obrir l'informe generat ara mateix?"):
             webbrowser.open(f"file://{os.path.abspath(path)}")

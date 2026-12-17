@@ -54,10 +54,8 @@ class OsintTab(ctk.CTkFrame):
         card.grid_columnconfigure(4, weight=1)
         head = ctk.CTkFrame(card, fg_color="transparent")
         head.grid(row=0, column=0, columnspan=6, sticky="ew", padx=16, pady=(10, 2))
-        ctk.CTkLabel(head, text="Cerca OSINT amb The Harvester", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
+        ctk.CTkLabel(head, text="Cerca OSINT", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(side="left")
-        ctk.CTkLabel(head, text="   Correus, subdominis i IP a partir de fonts públiques: no s'escaneja l'objectiu.",
-                     text_color=COLOR_TEXT_MUTED).pack(side="left")
         self.tool_label = ctk.CTkLabel(card, text="", anchor="w", justify="left", wraplength=1050)
         self.tool_label.grid(row=1, column=0, columnspan=6, sticky="w", padx=16, pady=(0, 6))
 
@@ -127,9 +125,10 @@ class OsintTab(ctk.CTkFrame):
     def _refresh_tool(self):
         self.executable = find_executable()
         if self.executable:
-            self.tool_label.configure(text=f"The Harvester: {self.executable}", text_color=COLOR_TEXT_MUTED)
+            self.tool_label.configure(text="")  # només es mostra si falta
         else:
             self.tool_label.configure(text=INSTALL_HINT, text_color=COLOR_DANGER)
+        self.tool_label.grid() if self.tool_label.cget("text") else self.tool_label.grid_remove()
         self.run_btn.configure(state="normal" if self.executable and not self._running else "disabled")
 
     def _on_save_toggled(self):

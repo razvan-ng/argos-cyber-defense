@@ -83,8 +83,8 @@ class PortalTab(ctk.CTkFrame):
         file_row = ctk.CTkFrame(conn, fg_color="transparent")
         file_row.grid(row=3, column=0, columnspan=4, sticky="ew", padx=16, pady=(0, 12))
         ctk.CTkLabel(
-            file_row, text="Sense connexió amb el portal (p. ex. en una xarxa sense Internet): descarregueu el fitxer "
-            "de l'expedient des de la web i obriu-lo aquí.", text_color=COLOR_TEXT_MUTED, wraplength=600, justify="left",
+            file_row, text="Sense connexió: obriu el fitxer de l'expedient descarregat de la web.",
+            text_color=COLOR_TEXT_MUTED, wraplength=600, justify="left",
         ).pack(side="left")
         ctk.CTkButton(file_row, text="Obre un fitxer d'expedient...", width=210, command=self._open_file).pack(side="right")
 

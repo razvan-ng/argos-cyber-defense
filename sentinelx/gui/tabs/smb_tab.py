@@ -13,7 +13,7 @@ from tkinter import messagebox, ttk
 import customtkinter as ctk
 
 from core.enum4linux import (
-    ALT, DEFAULT_RID_RANGE, LOCAL_SCRIPT, MITJA, OPTIONS, RISK_LABELS, Enum4linuxError, build_command,
+    ALT, DEFAULT_RID_RANGE, MITJA, OPTIONS, RISK_LABELS, Enum4linuxError, build_command,
     display_command, find_command, install, install_hint, is_available, is_range, polenum_available, run_range,
     validate_rid_range, validate_target, validate_username,
 )
@@ -21,6 +21,7 @@ from gui.theme import (
     COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_CONSOLE, COLOR_CONSOLE_TEXT, COLOR_DANGER,
     COLOR_PRIMARY_DARK, COLOR_SUCCESS, COLOR_TEXT_MUTED, FONT_DISPLAY_FAMILY, FONT_MONO_FAMILY,
 )
+from gui.widgets.row_detail import row_detail
 
 RISK_COLORS = {ALT: COLOR_DANGER, MITJA: "#B7791F"}
 SESSION_LABELS = {True: "Permesa", False: "No permesa", None: "Desconeguda"}
@@ -49,10 +50,8 @@ class SmbTab(ctk.CTkFrame):
         card.grid_columnconfigure(5, weight=1)
         head = ctk.CTkFrame(card, fg_color="transparent")
         head.grid(row=0, column=0, columnspan=6, sticky="ew", padx=16, pady=(10, 2))
-        ctk.CTkLabel(head, text="Enumeració SMB amb enum4linux", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
+        ctk.CTkLabel(head, text="Enumeració SMB", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(side="left")
-        ctk.CTkLabel(head, text="   Usuaris, grups, recursos compartits i domini d'equips Windows i Samba.",
-                     text_color=COLOR_TEXT_MUTED).pack(side="left")
         self.tool_label = ctk.CTkLabel(card, text="", anchor="w", justify="left", wraplength=1050)
         self.tool_label.grid(row=1, column=0, columnspan=6, sticky="w", padx=16, pady=(0, 6))
 
@@ -113,6 +112,7 @@ class SmbTab(ctk.CTkFrame):
         tree_frame = ctk.CTkFrame(results, fg_color="transparent")
         tree_frame.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(tree_frame, columns=("risc", "detall"), show="tree headings")
+        row_detail(tree_frame, self.tree).pack(side="bottom", fill="x", padx=8, pady=(4, 0))
         self.tree.heading("#0", text="Element")
         self.tree.heading("risc", text="Risc")
         self.tree.heading("detall", text="Detall")
@@ -157,13 +157,15 @@ class SmbTab(ctk.CTkFrame):
         command = find_command()
         if is_available():
             self.install_btn.pack_forget()
-            extra = "" if polenum_available() else " | polenum no hi és: la política de contrasenyes serà parcial."
-            where = "tools/enum4linux/enum4linux.pl" if command[-1] == LOCAL_SCRIPT else command[-1]
-            self.tool_label.configure(text=f"enum4linux: {where}{extra}", text_color=COLOR_TEXT_MUTED)
+            # Només es mostra si falta alguna cosa
+            self.tool_label.configure(text="" if polenum_available() else
+                                      "polenum no hi és: la política de contrasenyes serà parcial.",
+                                      text_color=COLOR_TEXT_MUTED)
         else:
             if command is None:
                 self.install_btn.pack(side="right", padx=(0, 8))
             self.tool_label.configure(text=install_hint(), text_color=COLOR_DANGER)
+        self.tool_label.grid() if self.tool_label.cget("text") else self.tool_label.grid_remove()
         self.run_btn.configure(state="normal" if is_available() and not self._running else "disabled")
 
     def _set_running(self, running, message=""):

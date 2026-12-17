@@ -14,6 +14,7 @@ from core.ssh_audit import FAIL, OK, STATE_LABELS, WARN, SshAuditError, install,
 from core.ssh_audit import validate_host, validate_port
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_DANGER, COLOR_PRIMARY_DARK, COLOR_SUCCESS
 from gui.theme import COLOR_TEXT_MUTED
+from gui.widgets.row_detail import row_detail
 
 STATE_COLORS = {FAIL: COLOR_DANGER, WARN: "#B7791F", OK: COLOR_SUCCESS}
 NOTE_LABELS = {"fail": "Error", "warn": "Avís", "info": "Informació"}
@@ -62,6 +63,7 @@ class SshTab(ctk.CTkFrame):
         tree_frame = ctk.CTkFrame(self)
         tree_frame.pack(fill="both", expand=True, padx=12, pady=6)
         self.tree = ttk.Treeview(tree_frame, columns=("estat", "detall"), show="tree headings")
+        row_detail(tree_frame, self.tree).pack(side="bottom", fill="x", padx=8, pady=(0, 6))
         self.tree.heading("#0", text="Element")
         self.tree.heading("estat", text="Estat")
         self.tree.heading("detall", text="Detall")

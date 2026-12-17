@@ -17,9 +17,10 @@ import customtkinter as ctk
 from core.ai_assistant import AIAssistant, AIError, Anonymizer, is_configured, load_config
 from core.network_scanner import NetworkScanner
 from core.vuln_correlator import VulnerabilityCorrelator
-from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK, SEVERITY_COLORS
+from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK, COLOR_SUCCESS, SEVERITY_COLORS
 from gui.widgets.ai_dialogs import ExplanationDialog
 from gui.widgets.log_console import LogConsole
+from gui.widgets.row_detail import row_detail
 
 
 class VulnTab(ctk.CTkFrame):
@@ -83,11 +84,16 @@ class VulnTab(ctk.CTkFrame):
         self.progress.pack(fill="x", padx=12, pady=(0, 6))
         self.progress.set(0)
 
+        # Diu què s'està fent i quan ha acabat (l'anàlisi i la traducció poden trigar)
+        self.status_label = ctk.CTkLabel(self, text="Preparat.", anchor="w", justify="left", wraplength=1100)
+        self.status_label.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
+
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=12, pady=6)
 
         columns = ("severity", "host", "service", "cve", "exploit", "description")
-        self.tree = ttk.Treeview(body, columns=columns, show="headings", height=14)
+        self.tree = ttk.Treeview(body, columns=columns, show="headings", height=10)
+        row_detail(body, self.tree, self._detail_text).pack(side="bottom", fill="x", padx=8, pady=(4, 0))
         headings = {
             "severity": "Gravetat", "host": "Equip", "service": "Servei",
             "cve": "CVE", "exploit": "Exploit", "description": "Descripció",
@@ -105,7 +111,16 @@ class VulnTab(ctk.CTkFrame):
         self.log_console = LogConsole(self, height=140)
         self.log_console.pack(fill="both", expand=False, padx=12, pady=(6, 12))
 
-    def _set_running(self, running):
+    def _status(self, text, color=None):
+        self.status_label.configure(text=text, text_color=color or COLOR_PRIMARY_DARK)
+
+    def _finish(self, summary):
+        self._set_running(False)
+        self._status(summary, COLOR_SUCCESS)
+
+    def _set_running(self, running, message=""):
+        if message:
+            self._status(message)
         state = "disabled" if running else "normal"
         self.run_btn.configure(state=state)
         self.nse_btn.configure(state=state)
@@ -129,7 +144,7 @@ class VulnTab(ctk.CTkFrame):
             )
             return
 
-        self._set_running(True)
+        self._set_running(True, "Analitzant els serveis detectats...")
         self.log_console.clear()
         self.log_console.log("Iniciant correlació passiva de vulnerabilitats...")
         self._all_rows.clear()
@@ -144,35 +159,39 @@ class VulnTab(ctk.CTkFrame):
         correlator = VulnerabilityCorrelator(use_online=use_online)
         total_findings = 0
         foreign = []  # troballes amb la descripció en anglès o castellà (NVD)
-        for host in hosts:
-            for service in host.services:
-                self.after(
-                    0,
-                    lambda h=host, s=service: self.log_console.log(
-                        f"Analitzant {h.ip}:{s.port} ({s.product or s.service_name} {s.version})..."
-                    ),
-                )
-                findings = correlator.correlate_service(
-                    service, on_log=lambda m: self.after(0, lambda msg=m: self.log_console.log(msg))
-                )
-                # Es conserven les troballes dels escanejos actius (NSE, vulners) que la correlació no troba
-                new_ids = {v.cve_id for v in findings}
-                service.vulnerabilities = findings + [v for v in service.vulnerabilities if v.cve_id not in new_ids]
-                total_findings += len(findings)
-                foreign.extend(v for v in findings if not correlator.is_local_text(v))
-                for vuln in findings:
-                    self.after(0, lambda h=host, s=service, v=vuln: self._insert_finding(h.ip, s, v))
+        services = [(host, service) for host in hosts for service in host.services]
+        for number, (host, service) in enumerate(services, 1):
+            label = f"{host.ip}:{service.port} ({service.product or service.service_name} {service.version})"
+            self.after(0, lambda m=f"Analitzant {label}...": self.log_console.log(m))
+            self.after(0, lambda m=f"Analitzant {label}: servei {number} de {len(services)}...": self._status(m))
+            findings = correlator.correlate_service(
+                service, on_log=lambda m: self.after(0, lambda msg=m: self.log_console.log(msg))
+            )
+            # Es conserven les troballes dels escanejos actius (NSE, vulners) que la correlació no troba
+            new_ids = {v.cve_id for v in findings}
+            service.vulnerabilities = findings + [v for v in service.vulnerabilities if v.cve_id not in new_ids]
+            total_findings += len(findings)
+            foreign.extend(v for v in findings if not correlator.is_local_text(v))
+            for vuln in findings:
+                self.after(0, lambda h=host, s=service, v=vuln: self._insert_finding(h.ip, s, v))
 
         self.after(0, lambda: self.log_console.log(f"Anàlisi finalitzada. {total_findings} troballa(es) detectada(es)."))
         # La taula mostra totes les troballes de la sessió, també les que s'havien trobat abans
         # (si la NVD no respon, l'anàlisi no en troba de noves però les anteriors es conserven)
         self.after(0, self.sync_with_session)
-        self._translate(foreign)
-        self.after(0, lambda: self._set_running(False))
+        note = self._translate(foreign)
+        self.after(0, lambda: self._finish(f"Anàlisi acabada: {total_findings} troballa(es).{note}"))
 
     def _insert_finding(self, ip, service, vuln):
         service_label = f"{service.port}/{service.protocol} {service.product or service.service_name}"
         self._add_row((ip, service_label, vuln))
+
+    def _detail_text(self, item):
+        ref = self._row_refs.get(item)
+        if ref is None:
+            return ""
+        ip, service_label, vuln = ref
+        return f"{vuln.cve_id} | {ip} | {service_label}: {vuln.description}"
 
     @staticmethod
     def _row_values(ref):
@@ -184,22 +203,27 @@ class VulnTab(ctk.CTkFrame):
     # Assistent d'IA: traducció i explicacions
     # ------------------------------------------------------------------ #
     def _translate(self, vulns):
-        """Tradueix al català les descripcions en anglès o castellà (s'executa en el fil de treball)."""
+        """Tradueix al català les descripcions en anglès o castellà (s'executa en el fil de treball).
+
+        Retorna el text que s'afegeix al missatge final («» si no hi havia res a traduir).
+        """
         if not vulns or not self._translate_enabled:
-            return
-        self.after(0, lambda: self.log_console.log(f"[IA] Traduint {len(vulns)} descripció(ns) al català..."))
+            return ""
+        message = f"Traduint {len(vulns)} descripció(ns) al català amb IA..."
+        self.after(0, lambda: (self.log_console.log(f"[IA] {message}"), self._status(message)))
         try:
             translations = AIAssistant().translate([v.description for v in vulns])
         except AIError as exc:
             self.after(0, lambda msg=str(exc): self.log_console.log(f"[IA] No s'ha pogut traduir: {msg}"))
-            return
+            return " No s'han pogut traduir les descripcions (vegeu la consola)."
         except Exception as exc:  # noqa: BLE001 - un error inesperat no ha de deixar la pestanya bloquejada
             self.after(0, lambda msg=str(exc): self.log_console.log(f"[IA] Error inesperat en traduir: {msg}"))
-            return
+            return " No s'han pogut traduir les descripcions (vegeu la consola)."
         for vuln, text in zip(vulns, translations):
             vuln.description = text
         self.after(0, self._refresh_rows)
         self.after(0, lambda: self.log_console.log("[IA] Descripcions traduïdes al català."))
+        return " Descripcions traduïdes al català."
 
     def _explain_selected(self):
         selection = self.tree.selection()
@@ -218,6 +242,7 @@ class VulnTab(ctk.CTkFrame):
             return
         self.explain_btn.configure(state="disabled", text="Explicant...")
         self.log_console.log(f"[IA] Demanant l'explicació de {vuln.cve_id} ({ip})...")
+        self._status(f"La IA està preparant l'explicació de {vuln.cve_id}...")
 
         def worker():
             try:
@@ -233,10 +258,12 @@ class VulnTab(ctk.CTkFrame):
 
     def _explain_done(self, ref, result):
         self.explain_btn.configure(state="normal", text="Explica amb IA")
+        self._status(f"Explicació de {ref[2].cve_id} preparada.", COLOR_SUCCESS)
         self._show_explanation(ref, result)
 
     def _explain_failed(self, message):
         self.explain_btn.configure(state="normal", text="Explica amb IA")
+        self._status("No s'ha pogut preparar l'explicació.")
         self.log_console.log(f"[IA] {message}")
         messagebox.showerror("Assistent d'IA", message)
 
@@ -268,7 +295,7 @@ class VulnTab(ctk.CTkFrame):
         ):
             return
 
-        self._set_running(True)
+        self._set_running(True, f"Escaneig actiu NSE en curs a {target} (pot trigar uns minuts)...")
         self.log_console.clear()
         self.log_console.log(
             f"Iniciant escaneig ACTIU de vulnerabilitats (nmap --script vuln) sobre {target}. "
@@ -278,19 +305,32 @@ class VulnTab(ctk.CTkFrame):
         def on_output(line):
             self.after(0, lambda: self.log_console.log(line))
 
+        result = {}
+
         def on_result(findings):
-            self.after(0, lambda: self._handle_nse_findings(findings))
+            result["findings"] = findings
 
         def on_done(code):
-            self.after(0, lambda: self._set_running(False))
-            self.after(0, lambda: self.log_console.log(f"Escaneig NSE finalitzat (codi de sortida {code})."))
+            self.after(0, lambda: self._nse_finished(code, result.get("findings") or []))
 
         self.scanner.vuln_scan(target, on_output, on_result, on_done, use_sudo=self.nse_sudo_var.get())
+
+    def _nse_finished(self, code, findings):
+        self.log_console.log(f"Escaneig NSE finalitzat (codi de sortida {code}).")
+        nse_vulns = self._handle_nse_findings(findings)
+        summary = f"Escaneig NSE acabat: {len(nse_vulns)} vulnerabilitat(s) confirmada(es)."
+        self._translate_enabled = self.translate_var.get()
+
+        def worker():  # la traducció es fa fora del fil de la interfície
+            note = self._translate(nse_vulns)
+            self.after(0, lambda: self._finish(summary + note))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _handle_nse_findings(self, findings):
         if not findings:
             self.log_console.log("Els scripts NSE no han confirmat cap vulnerabilitat activa sobre aquest objectiu.")
-            return
+            return []
         nse_vulns = []
         for finding in findings:
             vuln = VulnerabilityCorrelator.vulnerability_from_nse_finding(finding)
@@ -300,8 +340,7 @@ class VulnTab(ctk.CTkFrame):
             self._add_row((ip, service_label, vuln))
             nse_vulns.append(vuln)
         self.log_console.log(f"S'han afegit {len(findings)} troballa(es) confirmada(es) activament per NSE.")
-        self._translate_enabled = self.translate_var.get()
-        threading.Thread(target=self._translate, args=(nse_vulns,), daemon=True).start()
+        return nse_vulns
 
     # ------------------------------------------------------------------ #
     # Taula de resultats + filtre
