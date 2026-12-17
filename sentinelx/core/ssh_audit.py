@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 
+from core import cancel as stoppable
 from core.models import Severity, Vulnerability
 from core.ssh_audit_ca import translate
 
@@ -111,8 +112,11 @@ def validate_port(text):
 # ---------------------------------------------------------------------- #
 # Execució i processament
 # ---------------------------------------------------------------------- #
-def run_audit(host, port=22):
-    """Executa ssh-audit contra host:port i retorna l'auditoria estructurada (diccionari)."""
+def run_audit(host, port=22, cancel=None):
+    """Executa ssh-audit contra host:port i retorna l'auditoria estructurada (diccionari).
+
+    `cancel` és l'Event de core.cancel: si s'atura, es mata ssh-audit i es llança Cancelled.
+    """
     host = validate_host(host)
     port = validate_port(port)
     command = find_command()
@@ -121,8 +125,7 @@ def run_audit(host, port=22):
                             "amb ./install_dependencies.sh o amb «venv/bin/pip install ssh-audit».")
     arguments = ["-j", "-n", "-p", str(port), host]
     try:
-        result = subprocess.run(command + arguments, capture_output=True, text=True, timeout=AUDIT_TIMEOUT,
-                                check=False)
+        result = stoppable.run(command + arguments, event=cancel, timeout=AUDIT_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         raise SshAuditError(f"ssh-audit no ha acabat en {AUDIT_TIMEOUT} s.") from exc
     # ssh-audit acaba amb el codi 1, 2 o 3 quan troba avisos o errors: el que compta és el JSON
@@ -133,7 +136,7 @@ def run_audit(host, port=22):
         raise SshAuditError(f"No s'ha pogut auditar {host}:{port}. {detail[:300]}".strip()) from None
     audit = parse_output(data, host, port)
     audit["comanda"] = " ".join(["ssh-audit"] + arguments)
-    audit["autenticacio"] = auth_methods(host, port)
+    audit["autenticacio"] = auth_methods(host, port, cancel)
     audit["resum"] = summarize(audit)
     return audit
 
@@ -197,7 +200,7 @@ def parse_output(data, host, port):
     }
 
 
-def auth_methods(host, port):
+def auth_methods(host, port, cancel=None):
     """Mètodes d'autenticació que ofereix el servidor.
 
     El client OpenSSH demana el mètode «none» sense provar cap credencial, i el servidor respon
@@ -209,10 +212,10 @@ def auth_methods(host, port):
                "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
                "-p", str(port), f"sentinelx-audit@{host}", "true"]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False,
-                                stdin=subprocess.DEVNULL)
+        result = stoppable.run(command, event=cancel, timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"metodes": [], "error": f"No s'han pogut consultar: {exc}"}
+    # (stoppable.Cancelled no s'atrapa: arriba a la pestanya, que mostra «Aturat»)
     if result.returncode == 0:
         return {"metodes": [{"nom": "none", "estat": FAIL,
                              "detall": "El servidor deixa entrar sense autenticació. Cal desactivar-ho."}], "error": ""}

@@ -1,11 +1,12 @@
 """Pestanya d'Auditoria de Sistema Local / Host."""
 import threading
-from tkinter import ttk
 
 import customtkinter as ctk
 
 from core.system_audit import SystemAuditor
 from gui.theme import SEVERITY_COLORS
+from gui.widgets.row_detail import row_detail
+from gui.widgets.table import Table
 from gui.widgets.log_console import LogConsole
 
 
@@ -60,7 +61,7 @@ class SystemTab(ctk.CTkFrame):
 
     @staticmethod
     def _make_tree(parent, columns, headings):
-        tree = ttk.Treeview(parent, columns=columns, show="headings", height=12)
+        tree = Table(parent, columns=columns, show="headings", height=12)
         for col in columns:
             tree.heading(col, text=headings[col])
             tree.column(col, width=130)
@@ -123,13 +124,14 @@ class SystemTab(ctk.CTkFrame):
         self.hardening_progress.set(0)
 
         columns = ("severity", "description", "recommendation")
-        self.hardening_tree = ttk.Treeview(parent, columns=columns, show="headings", height=10)
+        self.hardening_tree = Table(parent, columns=columns, show="headings", height=10)
         headings = {"severity": "Gravetat", "description": "Descripció", "recommendation": "Recomanació"}
         widths = {"severity": 90, "description": 420, "recommendation": 420}
         for col in columns:
             self.hardening_tree.heading(col, text=headings[col])
             self.hardening_tree.column(col, width=widths[col])
-        self.hardening_tree.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        self.hardening_tree.pack(fill="both", expand=True, padx=8, pady=(0, 4))
+        row_detail(parent, self.hardening_tree).pack(fill="x", padx=8, pady=(0, 8))
 
         for sev, color in SEVERITY_COLORS.items():
             self.hardening_tree.tag_configure(sev, foreground=color)

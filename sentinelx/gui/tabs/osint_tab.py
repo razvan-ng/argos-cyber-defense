@@ -8,10 +8,11 @@ Flux de treball (el mateix que l'opció 5 de shodan_recon.py):
 """
 import os
 import re
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.harvester import (
     DEFAULT_LIMIT, DEFAULT_SOURCE, INSTALL_HINT, SOURCES, HarvesterError, build_command, check_source,
     command_name, find_executable, output_files, summarize, validate_domain,
@@ -20,6 +21,7 @@ from gui.theme import (
     COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY_DARK, COLOR_SUCCESS,
     COLOR_TEXT_MUTED, FONT_DISPLAY_FAMILY, FONT_MONO_FAMILY,
 )
+from gui.widgets.table import Table
 from gui.widgets.log_console import LogConsole
 from utils.shell import CommandRunner
 
@@ -109,7 +111,7 @@ class OsintTab(ctk.CTkFrame):
         summary.grid(row=0, column=1, sticky="nsew")
         ctk.CTkLabel(summary, text="RESUM", text_color=COLOR_TEXT_MUTED,
                      font=(FONT_DISPLAY_FAMILY, 10, "bold")).pack(anchor="w", padx=10, pady=(8, 2))
-        self.tree = ttk.Treeview(summary, columns=("tipus", "nombre"), show="headings", height=8, selectmode="none")
+        self.tree = Table(summary, columns=("tipus", "nombre"), show="headings", height=8, selectmode="none")
         self.tree.heading("tipus", text="Resultat")
         self.tree.heading("nombre", text="Nombre")
         self.tree.column("tipus", width=170, anchor="w")
@@ -193,6 +195,7 @@ class OsintTab(ctk.CTkFrame):
                          "Amb «all» pot trigar uns minuts.")
         # Sortida sense memòria intermèdia perquè les línies arribin a la consola en temps real
         env = dict(os.environ, PYTHONUNBUFFERED="1", NO_COLOR="1")
+        self._global_stop = stoppable.begin("OSINT", self.runner.terminate)
         self.runner.run_async(command, self._on_output, self._on_done, env=env)
 
     def _on_output(self, line):
@@ -204,6 +207,7 @@ class OsintTab(ctk.CTkFrame):
             self.after(0, lambda: self.log_console.log(line))
 
     def _on_done(self, code):
+        stoppable.end(self._global_stop)
         self.after(0, lambda: self._finish(code))
 
     def _stop(self):

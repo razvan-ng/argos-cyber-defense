@@ -175,7 +175,9 @@ class DashboardTab(ctk.CTkFrame):
         if vuln.recommendation:
             detail += f"Recomanació: {vuln.recommendation}"
         if len(detail) > 160:
-            detail = detail[:157] + "..."
+            detail = detail[:159].rstrip() + "…"
+        if len(title) > 160:  # el títol fa salts de línia; només s'escurça si és molt llarg
+            title = title[:159].rstrip() + "…"
 
         row = ctk.CTkFrame(self.priority_list, fg_color=COLOR_SURFACE, border_width=1, border_color=COLOR_BORDER)
         row.pack(fill="x", pady=4)
@@ -188,7 +190,7 @@ class DashboardTab(ctk.CTkFrame):
             font=(FONT_MONO_FAMILY, 12, "bold"),
         ).grid(row=0, column=0, rowspan=2, padx=(14, 14), pady=12)
         ctk.CTkLabel(
-            row, text=title[:110], font=(FONT_MONO_FAMILY if has_cve else FONT_BODY[0], 12, "bold"),
+            row, text=title, font=(FONT_MONO_FAMILY if has_cve else FONT_BODY[0], 12, "bold"),
             text_color=COLOR_PRIMARY_DARK, anchor="w", justify="left", wraplength=640,
         ).grid(row=0, column=1, sticky="w", pady=(10, 0))
         ctk.CTkLabel(

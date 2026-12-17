@@ -10,10 +10,13 @@ from tkinter import messagebox, ttk
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.ssh_audit import FAIL, OK, STATE_LABELS, WARN, SshAuditError, install, is_available, run_audit
 from core.ssh_audit import validate_host, validate_port
+from core.telegram_reports import ssh_payload
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_DANGER, COLOR_PRIMARY_DARK, COLOR_SUCCESS
 from gui.theme import COLOR_TEXT_MUTED
+from gui.widgets.table import Table
 from gui.widgets.row_detail import row_detail
 
 STATE_COLORS = {FAIL: COLOR_DANGER, WARN: "#B7791F", OK: COLOR_SUCCESS}
@@ -53,6 +56,9 @@ class SshTab(ctk.CTkFrame):
         self.saved_menu = ctk.CTkOptionMenu(controls, values=[""], variable=self.saved_var, width=220,
                                             command=lambda _v: self._show_selected())
         self.saved_menu.grid(row=1, column=1, padx=8, pady=(0, 8), sticky="w")
+        self.tg_btn = ctk.CTkButton(controls, text="Envia a Telegram", width=150,
+                                    command=self._send_telegram, fg_color=COLOR_PRIMARY_DARK)
+        self.tg_btn.grid(row=1, column=4, columnspan=3, padx=8, pady=(0, 8), sticky="w")
 
         self.progress = ctk.CTkProgressBar(self, mode="determinate")
         self.progress.pack(fill="x", padx=12, pady=(0, 6))
@@ -62,7 +68,7 @@ class SshTab(ctk.CTkFrame):
 
         tree_frame = ctk.CTkFrame(self)
         tree_frame.pack(fill="both", expand=True, padx=12, pady=6)
-        self.tree = ttk.Treeview(tree_frame, columns=("estat", "detall"), show="tree headings")
+        self.tree = Table(tree_frame, columns=("estat", "detall"), show="tree headings")
         row_detail(tree_frame, self.tree).pack(side="bottom", fill="x", padx=8, pady=(0, 6))
         self.tree.heading("#0", text="Element")
         self.tree.heading("estat", text="Estat")
@@ -136,10 +142,14 @@ class SshTab(ctk.CTkFrame):
         ):
             return
         self._set_running(True, f"Auditant {host}:{port} amb ssh-audit...")
+        stop = stoppable.begin("Auditoria SSH")
 
         def worker():
             try:
-                audit = run_audit(host, port)
+                audit = run_audit(host, port, stop)
+            except stoppable.Cancelled:
+                self.after(0, lambda: self._audit_failed("Auditoria aturada."))
+                return
             except SshAuditError as exc:
                 message = str(exc)
                 self.after(0, lambda: self._audit_failed(message))
@@ -148,6 +158,8 @@ class SshTab(ctk.CTkFrame):
                 message = f"Error inesperat en auditar: {exc}"
                 self.after(0, lambda: self._audit_failed(message))
                 return
+            finally:
+                stoppable.end(stop)
             self.after(0, lambda: self._audit_done(audit))
 
         threading.Thread(target=worker, daemon=True).start()
@@ -169,6 +181,28 @@ class SshTab(ctk.CTkFrame):
                          f"{summary['avisos']} avís(os) i {summary['correctes']} correcte(s). S'han afegit a "
                          "l'auditoria (Tauler i Expedients).",
                          COLOR_DANGER if summary["obsolets"] else COLOR_SUCCESS)
+        tool, target, vulns, info = ssh_payload(audit)
+        if self.app_state.telegram.notify_findings(tool, target, vulns, info, self._telegram_done):
+            self._set_status(self.status_label.cget("text") + " | Enviant el resum a Telegram...")
+
+    # ------------------------------------------------------------------ #
+    # Telegram
+    # ------------------------------------------------------------------ #
+    def _send_telegram(self):
+        audit = next((a for a in self.app_state.session.ssh_audits if a["objectiu"] == self.saved_var.get()), None)
+        if audit is None:
+            messagebox.showinfo("Telegram", "Primer cal fer (o seleccionar) una auditoria SSH.")
+            return
+        if not self.app_state.telegram.configured():
+            messagebox.showwarning("Telegram", "Configura primer el bot a la pestanya Telegram.")
+            return
+        self.tg_btn.configure(state="disabled")
+        self.app_state.telegram.send_findings(*ssh_payload(audit), on_done=self._telegram_done)
+
+    def _telegram_done(self, ok, message):
+        self.after(0, lambda: (self.tg_btn.configure(state="normal"),
+                               self._set_status(("✔ Telegram: " if ok else "✖ Telegram: ") + message,
+                                                COLOR_SUCCESS if ok else COLOR_DANGER)))
 
     # ------------------------------------------------------------------ #
     def sync_with_session(self):

@@ -17,7 +17,7 @@ import tempfile
 import threading
 import tkinter
 import webbrowser
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
@@ -33,6 +33,7 @@ from gui.theme import (
     APP_NAME, APP_VERSION, COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY_DARK,
     COLOR_SUCCESS, COLOR_TEXT_MUTED, COMPANY_NAME, FONT_DISPLAY_FAMILY, PORTAL_URL,
 )
+from gui.widgets.table import Table
 from gui.widgets.diff_dialog import DiffDialog
 from gui.widgets.log_console import LogConsole
 from gui.widgets.portal_dialogs import LoginDialog, NewExpedientDialog
@@ -55,6 +56,7 @@ class PortalTab(ctk.CTkFrame):
         self._expedients = {}
         self._busy = False
         self._last_sync_hash = None
+        self._manual_sync_hash = None  # sessió de l'última sincronització amb PDF (no l'automàtica)
         self._build_ui()
         self.refresh()
         self.after(AUTO_SYNC_MS, self._auto_sync_tick)
@@ -111,7 +113,7 @@ class PortalTab(ctk.CTkFrame):
         self.company_menu.pack(side="right")
 
         columns = ("codi", "titol", "empresa", "estat", "auditories", "darrera")
-        self.tree = ttk.Treeview(browse, columns=columns, show="headings", height=6, selectmode="browse")
+        self.tree = Table(browse, columns=columns, show="headings", height=6, selectmode="browse")
         for col, text, width in (("codi", "Codi", 120), ("titol", "Expedient", 260), ("empresa", "Empresa", 190),
                                  ("estat", "Estat", 70), ("auditories", "Auditories", 80), ("darrera", "Darrera auditoria", 140)):
             self.tree.heading(col, text=text)
@@ -499,6 +501,7 @@ class PortalTab(ctk.CTkFrame):
                       + (": dades, informe tècnic i informe per a l'empresa." if report.get("te_pdf_empresa")
                          else ", sense l'informe per a l'empresa." if with_pdf else "."))
             if not quiet:
+                self._manual_sync_hash = session_hash
                 self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
             self.refresh()
             if publish:
@@ -554,6 +557,11 @@ class PortalTab(ctk.CTkFrame):
         self._syncing = busy
         if self.on_sync_status:
             self.on_sync_status(text, color, busy)
+
+    def needs_manual_sync(self):
+        """Hi ha resultats a l'expedient obert que encara no s'han sincronitzat amb els PDF."""
+        return bool(self.app_state.active_expedient and self.app_state.has_results()
+                    and self._session_hash() != self._manual_sync_hash)
 
     def sync_now(self):
         """Desa l'auditoria a l'expedient obert amb l'informe tècnic i l'informe per a l'empresa.

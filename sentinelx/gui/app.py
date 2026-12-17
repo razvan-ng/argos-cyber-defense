@@ -7,6 +7,7 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.app_state import AppState
 from core.updates import UpdateCheckError, check_latest
 from gui.tabs.about_tab import AboutTab
@@ -18,6 +19,7 @@ from gui.tabs.recon_tab import ReconTab
 from gui.tabs.smb_tab import SmbTab
 from gui.tabs.ssh_tab import SshTab
 from gui.tabs.system_tab import SystemTab
+from gui.tabs.telegram_tab import TelegramTab
 from gui.tabs.vuln_tab import VulnTab
 from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, apply_theme
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BACKGROUND, COLOR_DANGER, COLOR_HEADER, COLOR_SUCCESS
@@ -33,6 +35,7 @@ TAB_RECON = "Reconeixement passiu"
 TAB_OSINT = "OSINT"
 TAB_SSH = "Auditoria SSH"
 TAB_SMB = "Enumeració SMB"
+TAB_TELEGRAM = "Telegram"
 
 
 class SentinelXApp(ctk.CTk):
@@ -48,8 +51,10 @@ class SentinelXApp(ctk.CTk):
 
         self._build_header()
         self._build_tabs()
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
 
         self.after(300, self._show_dependency_check)
+        self.after(500, self._watch_running)
         self.after(4000, self._check_updates)
 
     def _build_header(self):
@@ -74,6 +79,13 @@ class SentinelXApp(ctk.CTk):
         self.sync_btn.pack(side="right")
         self.sync_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12), text_color="#8196AD")
         self.sync_label.pack(side="right", padx=12)
+        # Atura qualsevol anàlisi en curs; només es veu mentre n'hi ha alguna
+        self.stop_btn = ctk.CTkButton(header, text="Atura", width=90, command=self._stop_all,
+                                      fg_color=COLOR_DANGER, hover_color="#A3241F", text_color="white",
+                                      font=(FONT_DISPLAY_FAMILY, 13, "bold"))
+        self._stop_shown = False
+        self.work_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color="white")
+        self.work_label.pack(side="right", padx=12)
         ctk.CTkLabel(header, text=f"v{APP_VERSION}", font=(FONT_DISPLAY_FAMILY, 11), text_color="#8196AD").pack(side="left")
         # Línia d'accent en cian sota la capçalera, com a la web corporativa
         ctk.CTkFrame(self, height=3, fg_color=COLOR_ACCENT, corner_radius=0).pack(fill="x", side="top")
@@ -104,6 +116,7 @@ class SentinelXApp(ctk.CTk):
         tab_smb = self.tabview.add(TAB_SMB)
         tab_system = self.tabview.add("Sistema Local")
         tab_vuln = self.tabview.add("Vulnerabilitats i CVE")
+        tab_telegram = self.tabview.add(TAB_TELEGRAM)
         tab_about = self.tabview.add("Quant a / Crèdits")
 
         self.dashboard_tab = DashboardTab(tab_dashboard, self.app_state, switch_tab=self.switch_tab)
@@ -114,7 +127,8 @@ class SentinelXApp(ctk.CTk):
         self.recon_tab = ReconTab(tab_recon, self.app_state, on_hosts_changed=self._on_hosts_changed)
         self.recon_tab.pack(fill="both", expand=True)
         OsintTab(tab_osint, self.app_state).pack(fill="both", expand=True)
-        self.network_tab = NetworkTab(tab_network, self.app_state, on_hosts_changed=self._on_hosts_changed)
+        self.network_tab = NetworkTab(tab_network, self.app_state, on_hosts_changed=self._on_hosts_changed,
+                                      on_work_ip=self.set_work_ip)
         self.network_tab.pack(fill="both", expand=True)
         self.ssh_tab = SshTab(tab_ssh, self.app_state, on_hosts_changed=self._on_hosts_changed)
         self.ssh_tab.pack(fill="both", expand=True)
@@ -123,6 +137,8 @@ class SentinelXApp(ctk.CTk):
         SystemTab(tab_system, self.app_state).pack(fill="both", expand=True)
         self.vuln_tab = VulnTab(tab_vuln, self.app_state)
         self.vuln_tab.pack(fill="both", expand=True)
+        self.telegram_tab = TelegramTab(tab_telegram, self.app_state)
+        self.telegram_tab.pack(fill="both", expand=True)
         AboutTab(tab_about).pack(fill="both", expand=True)
 
         self.tabview.set(TAB_DASHBOARD)
@@ -141,6 +157,8 @@ class SentinelXApp(ctk.CTk):
             self.ssh_tab.sync_with_session()
         elif current == TAB_SMB:
             self.smb_tab.sync_with_session()
+        elif current == TAB_TELEGRAM:
+            self.telegram_tab.refresh()
 
     def _on_expedient_changed(self):
         """Quan s'obre o es tanca un expedient, les altres pestanyes mostren la sessió nova."""
@@ -155,6 +173,70 @@ class SentinelXApp(ctk.CTk):
         self.network_tab.sync_with_session()
         self.vuln_tab.sync_with_session()
         self.dashboard_tab.refresh()
+
+    def _watch_running(self):
+        names = stoppable.running()
+        if names and not self._stop_shown:
+            self.stop_btn.pack(side="right", padx=(0, 12), before=self.sync_label)
+        elif not names and self._stop_shown:
+            self.stop_btn.pack_forget()
+        self._stop_shown = bool(names)
+        if names:
+            self.stop_btn.configure(text="Atura" if len(names) == 1 else f"Atura ({len(names)})")
+        self.after(400, self._watch_running)
+
+    def _stop_all(self):
+        names = stoppable.running()
+        if names and messagebox.askyesno("Atura", "Voleu aturar: " + ", ".join(names) + "?", parent=self):
+            stoppable.stop_all()
+
+    def set_work_ip(self, ip):
+        """Equip de treball: les pestanyes de xarxa, SSH, SMB i l'escaneig NSE fan servir aquesta IP."""
+        current = self.app_state.work_ip
+        if ip == current:
+            messagebox.showinfo("Equip de treball", f"Ja esteu treballant sobre {ip}.", parent=self)
+            return
+        question = f"Ara treballeu sobre {current}. Voleu canviar a {ip}?" if current else f"Voleu treballar sobre {ip}?"
+        if not messagebox.askyesno("Equip de treball", question + "\n\nEs farà servir a Auditoria de Xarxa, Auditoria SSH, "
+                                   "Enumeració SMB i a l'escaneig NSE de Vulnerabilitats.", parent=self):
+            return
+        self.app_state.work_ip = ip
+        for entry in (self.network_tab.target_entry, self.ssh_tab.host_entry, self.smb_tab.target_entry,
+                      self.vuln_tab.nse_target_entry):
+            entry.delete(0, "end")
+            entry.insert(0, ip)
+        self.work_label.configure(text=f"Equip: {ip}")
+
+    def _on_close(self):
+        """En tancar, avisa si l'expedient obert té canvis sense sincronitzar a mà (sense PDF al portal)."""
+        if self.portal_tab._busy:
+            return self.after(300, self._on_close)  # p. ex. un desat automàtic en curs
+        if not self.portal_tab.needs_manual_sync():
+            return self.destroy()
+        answer = messagebox.askyesnocancel(
+            "Canvis sense sincronitzar",
+            "L'auditoria té canvis que no s'han sincronitzat amb el portal: els informes PDF no hi són.\n\n"
+            "Sí: sincronitza i tanca | No: tanca igualment | Cancel·la: torna al programa",
+            parent=self,
+        )
+        if answer is None:
+            return
+        if not answer:
+            return self.destroy()
+        problem = self.portal_tab.sync_now()
+        if problem:
+            self.switch_tab(TAB_PORTAL)
+            return messagebox.showinfo("Sincronitza amb el portal", problem, parent=self)
+        self._close_when_synced()
+
+    def _close_when_synced(self):
+        if self.portal_tab._busy:
+            return self.after(300, self._close_when_synced)
+        if self.portal_tab.needs_manual_sync():  # la sincronització ha fallat: no es tanca
+            self.switch_tab(TAB_PORTAL)
+            return messagebox.showerror("Sincronitza amb el portal",
+                                        "No s'ha pogut sincronitzar. Reviseu el registre d'Expedients.", parent=self)
+        self.destroy()
 
     def _sync_portal(self):
         problem = self.portal_tab.sync_now()

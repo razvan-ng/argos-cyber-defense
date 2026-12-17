@@ -12,15 +12,18 @@ from tkinter import messagebox, ttk
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.enum4linux import (
     ALT, DEFAULT_RID_RANGE, MITJA, OPTIONS, RISK_LABELS, Enum4linuxError, build_command,
     display_command, find_command, install, install_hint, is_available, is_range, polenum_available, run_range,
     validate_rid_range, validate_target, validate_username,
 )
+from core.telegram_reports import smb_payload
 from gui.theme import (
     COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_CONSOLE, COLOR_CONSOLE_TEXT, COLOR_DANGER,
     COLOR_PRIMARY_DARK, COLOR_SUCCESS, COLOR_TEXT_MUTED, FONT_DISPLAY_FAMILY, FONT_MONO_FAMILY,
 )
+from gui.widgets.table import Table
 from gui.widgets.row_detail import row_detail
 
 RISK_COLORS = {ALT: COLOR_DANGER, MITJA: "#B7791F"}
@@ -93,6 +96,9 @@ class SmbTab(ctk.CTkFrame):
         self.saved_menu = ctk.CTkOptionMenu(bottom, values=[""], variable=self.saved_var, width=200,
                                             command=lambda _v: self._show_selected())
         self.saved_menu.pack(side="left", padx=8)
+        self.tg_btn = ctk.CTkButton(bottom, text="Envia a Telegram", width=150,
+                                    command=self._send_telegram, fg_color=COLOR_PRIMARY_DARK)
+        self.tg_btn.pack(side="left", padx=8)
         self.run_btn = ctk.CTkButton(bottom, text="Enumera", width=130, command=self._run, **accent)
         self.run_btn.pack(side="right")
         self.install_btn = ctk.CTkButton(bottom, text="Instal·la enum4linux", width=160, command=self._install,
@@ -111,7 +117,7 @@ class SmbTab(ctk.CTkFrame):
 
         tree_frame = ctk.CTkFrame(results, fg_color="transparent")
         tree_frame.pack(fill="both", expand=True)
-        self.tree = ttk.Treeview(tree_frame, columns=("risc", "detall"), show="tree headings")
+        self.tree = Table(tree_frame, columns=("risc", "detall"), show="tree headings")
         row_detail(tree_frame, self.tree).pack(side="bottom", fill="x", padx=8, pady=(4, 0))
         self.tree.heading("#0", text="Element")
         self.tree.heading("risc", text="Risc")
@@ -234,9 +240,14 @@ class SmbTab(ctk.CTkFrame):
             self.after(0, lambda: self._set_status(f"Enumerant {host} ({index} de {total}) amb enum4linux..."))
             on_line(f"\n######## {host} ({index}/{total}) ########")
 
+        stop = stoppable.begin("Enumeració SMB")
+
         def worker():
             try:
-                hosts, results = run_range(target, options, username, password, rid_range, on_line, on_host)
+                hosts, results = run_range(target, options, username, password, rid_range, on_line, on_host, stop)
+            except stoppable.Cancelled:
+                self.after(0, lambda: self._run_failed("Enumeració aturada."))
+                return
             except Enum4linuxError as exc:
                 message = str(exc)
                 self.after(0, lambda: self._run_failed(message))
@@ -245,6 +256,8 @@ class SmbTab(ctk.CTkFrame):
                 message = f"Error inesperat en enumerar: {exc}"
                 self.after(0, lambda: self._run_failed(message))
                 return
+            finally:
+                stoppable.end(stop)
             self.after(0, lambda: self._run_done(target, hosts, results))
 
         threading.Thread(target=worker, daemon=True).start()
@@ -274,6 +287,28 @@ class SmbTab(ctk.CTkFrame):
         self._set_status(f"Enumeració acabada: {len(results)} equip(s), {explotables} element(s) explotable(s) i "
                          f"{sensibles} de sensible(s). S'han afegit a l'auditoria (Tauler i Expedients).",
                          COLOR_DANGER if explotables else COLOR_SUCCESS)
+        for result in results:
+            if self.app_state.telegram.notify_findings(*smb_payload(result), on_done=self._telegram_done):
+                self._set_status(self.status_label.cget("text") + " | Enviant el resum a Telegram...")
+
+    # ------------------------------------------------------------------ #
+    # Telegram
+    # ------------------------------------------------------------------ #
+    def _send_telegram(self):
+        result = next((r for r in self.app_state.session.smb_enums if r["objectiu"] == self.saved_var.get()), None)
+        if result is None:
+            messagebox.showinfo("Telegram", "Primer cal fer (o seleccionar) una enumeració SMB.")
+            return
+        if not self.app_state.telegram.configured():
+            messagebox.showwarning("Telegram", "Configura primer el bot a la pestanya Telegram.")
+            return
+        self.tg_btn.configure(state="disabled")
+        self.app_state.telegram.send_findings(*smb_payload(result), on_done=self._telegram_done)
+
+    def _telegram_done(self, ok, message):
+        self.after(0, lambda: (self.tg_btn.configure(state="normal"),
+                               self._set_status(("✔ Telegram: " if ok else "✖ Telegram: ") + message,
+                                                COLOR_SUCCESS if ok else COLOR_DANGER)))
 
     def _clear_output(self):
         self.output.configure(state="normal")

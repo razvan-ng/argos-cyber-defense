@@ -59,9 +59,8 @@ realitzar auditories tècniques completes:
 5. **Informes al portal** — el botó **Sincronitza amb el portal** de la capçalera desa l'auditoria a
    l'expedient amb l'informe tècnic en PDF (resum executiu, matriu de troballes, reforçament i pla de
    millora) i l'**informe senzill per a l'empresa** redactat amb l'assistent d'IA (vegeu l'apartat 10).
-6. **Sessions d'auditoria** — desar i carregar l'estat complet d'una auditoria en JSON, i
-   **comparar-lo amb una auditoria anterior (baseline)** per detectar equips, ports o
-   vulnerabilitats nous des de l'última revisió.
+6. **Avisos per Telegram** — resum de cada auditoria als xats autoritzats de l'equip i ordres del bot
+   (vegeu l'apartat 14).
 7. **Expedients i portal de clients** — inici de sessió amb l'usuari administrador de la web,
    expedients de cada client, **reauditories** comparades amb l'auditoria anterior (resoltes,
    noves i pendents), desament automàtic a l'expedient i publicació a l'Àrea de clients de
@@ -70,7 +69,9 @@ realitzar auditories tècniques completes:
 8. **Actualitzacions** — avisa quan hi ha una versió nova publicada a GitHub.
 
 Totes les operacions pesades s'executen en fils independents (threading) perquè la interfície
-no es bloquegi, amb una consola de logs en temps real i indicadors de progrés visuals.
+no es bloquegi, amb una consola de logs en temps real i indicadors de progrés visuals. Mentre n'hi ha
+alguna en curs, el botó **Atura** de la capçalera l'atura. Amb doble clic en un equip d'Auditoria de
+Xarxa, la seva IP passa a ser l'**equip de treball** de les pestanyes de xarxa, SSH, SMB i NSE.
 
 ## 2. Requisits previs (Linux/Ubuntu)
 
@@ -469,8 +470,8 @@ theHarvester -d iesebre.cat -b all -l 500 -f resultats
 ## 10. Assistent d'IA (Google Gemini)
 
 SentinelX pot fer servir [Gemini](https://ai.google.dev) per fer les auditories entenedores per a
-persones sense coneixements tècnics. Si Gemini està saturat, prova un model més lleuger, i a través de
-l'API d'Argos, si Gemini no està disponible, respon la IA de Cloudflare (Gemma 4). L'informe i les
+persones sense coneixements tècnics. El model principal és Gemini 3.5 Flash-Lite (ràpid i poc saturat);
+si no respon, prova Gemini 3.5 Flash i, a través de l'API d'Argos, la IA de Cloudflare (Gemma 4). L'informe i les
 explicacions indiquen quina IA ha redactat el text.
 
 - **Informe senzill per a l'empresa** (es genera en sincronitzar amb el portal i el client el descarrega
@@ -582,3 +583,25 @@ venv/bin/python3 enumeracio_smb.py
 
 enum4linux fa moltes consultes SMB i RPC a l'equip: feu-lo servir només sobre equips que tingueu
 autorització per auditar.
+
+## 14. Avisos per Telegram
+
+Integració de Lluc Sarrà Masdeu. La pestanya **Telegram** envia el resum de cada auditoria (escaneig de
+xarxa, ssh-audit, enum4linux i anàlisi de CVE) a Telegram, i el bot respon ordres com `/estat`, `/resum`,
+`/troballes`, `/equips` o `/informe` (PDF).
+
+- **Configuració**: creeu el bot amb @BotFather i enganxeu el token. Es desa al clauer del sistema
+  (GNOME Keyring); si no n'hi ha, a `~/.config/sentinelx/telegram.json` amb permisos `600`.
+- **Xats autoritzats**: cada treballador obre el bot i prem *Start*; després, **Detecta xats** els
+  mostra i demana confirmació per a cadascun. Els avisos s'envien a tots els xats de la llista, i el bot
+  no envia ni respon res a cap altre xat (respon «Bot privat») encara que algú el trobi a Telegram.
+- **Mode d'ordres**: activeu-lo en un sol ordinador; Telegram només deixa que un programa llegeixi les
+  ordres del bot alhora.
+
+```bash
+venv/bin/python3 telegram_cli.py configura   # token i xats autoritzats (pregunta per cada xat)
+venv/bin/python3 telegram_cli.py prova
+```
+
+Variables d'entorn per a servidors: `SENTINELX_TELEGRAM_TOKEN` i `SENTINELX_TELEGRAM_CHAT_ID` (IDs
+separats per comes).

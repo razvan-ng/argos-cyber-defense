@@ -24,7 +24,7 @@ from core.portal_client import settings_path as portal_settings_path
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 API_KEY_ENV = "GEMINI_API_KEY"
-DEFAULT_MODEL = "gemini-3.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"  # ràpid i poc saturat (amb clau pròpia)
 FALLBACK_MODEL = "gemini-3.5-flash-lite"  # si el model principal està saturat (503) o al límit (429)
 TIMEOUT = 180
 TRANSLATE_BATCH = 5
@@ -192,10 +192,21 @@ class AIAssistant:
             raise AIError("La IA ha respost, però no amb el format esperat.")
         return self.provider
 
-    def translate(self, texts):
-        """Tradueix al català una llista de textos (en anglès o castellà) mantenint l'ordre."""
+    def translate(self, texts, cancel=None):
+        """Tradueix al català una llista de textos (en anglès o castellà) mantenint l'ordre.
+
+        Els textos repetits es tradueixen un sol cop. `cancel` (core.cancel) atura entre lots.
+        """
+        unique = list(dict.fromkeys(texts))
+        done = dict(zip(unique, self._translate_unique(unique, cancel)))
+        return [done[text] for text in texts]
+
+    def _translate_unique(self, texts, cancel):
+        from core.cancel import Cancelled
         translated = []
         for start in range(0, len(texts), TRANSLATE_BATCH):
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
             batch = texts[start:start + TRANSLATE_BATCH]
             prompt = (
                 "Tradueix al català cada descripció de vulnerabilitat d'aquesta llista. Mantén els noms de "

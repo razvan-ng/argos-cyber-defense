@@ -21,6 +21,7 @@ from gui.theme import (
     COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_ACCENT_TEXT, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY_DARK,
     COLOR_SUCCESS, COLOR_TEXT_MUTED, FONT_DISPLAY_FAMILY,
 )
+from gui.widgets.table import Table
 from gui.widgets.log_console import LogConsole
 
 HOST_COLUMNS = [("port", "Port", 70), ("proto", "Protocol", 95), ("servei", "Servei", 110),
@@ -134,7 +135,7 @@ class ReconTab(ctk.CTkFrame):
 
         tree_frame = ctk.CTkFrame(results)
         tree_frame.grid(row=1, column=0, sticky="nsew")
-        self.tree = ttk.Treeview(tree_frame, show="headings", height=6, selectmode="browse")
+        self.tree = Table(tree_frame, show="headings", height=6, selectmode="browse")
         scroll = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y", pady=4)

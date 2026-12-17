@@ -20,6 +20,10 @@ class AppState:
 
     def __init__(self):
         self.session = AuditSession()
+        self.work_ip = ""  # equip de treball triat amb doble clic (SSH, SMB i NSE el fan servir)
+        # Notificacions de Telegram (configuració segura a core/telegram_config.py)
+        from core.telegram_service import TelegramService
+        self.telegram = TelegramService()
         # Mode Segur: activat per defecte. Les accions més intrusives o
         # lentes (escaneig complet de ports, UDP, scripts actius NSE)
         # requereixen confirmació explícita mentre estigui actiu.

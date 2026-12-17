@@ -20,6 +20,7 @@ import socket
 import subprocess
 import sys
 
+from core import cancel as stoppable
 from core.models import Severity, Vulnerability
 
 ENUM4LINUX_URL = "https://github.com/CiscoCXSecurity/enum4linux"
@@ -256,7 +257,7 @@ def discover_smb_hosts(network):
 # ---------------------------------------------------------------------- #
 # Execució
 # ---------------------------------------------------------------------- #
-def run_enum(host, options=None, username="", password="", rid_range=DEFAULT_RID_RANGE, on_line=None):
+def run_enum(host, options=None, username="", password="", rid_range=DEFAULT_RID_RANGE, on_line=None, cancel=None):
     """Executa enum4linux contra un equip i en retorna el resultat estructurat (diccionari).
 
     on_line(línia) rep cada línia de la sortida a mesura que surt (consola en directe).
@@ -278,19 +279,22 @@ def run_enum(host, options=None, username="", password="", rid_range=DEFAULT_RID
                                    errors="replace", env=env, stdin=subprocess.DEVNULL)
     except OSError as exc:
         raise Enum4linuxError(f"No s'ha pogut executar enum4linux: {exc}") from exc
+    # El vigilant mata el procés encara que no escrigui res (p. ex. polenum penjat)
+    killed = stoppable.watch(process, cancel, RUN_TIMEOUT)
     try:
         for raw in process.stdout:
             line = _mask(_ANSI_RE.sub("", raw.rstrip("\n")), password)
             lines.append(line)
             if on_line:
                 on_line(line)
-            if (datetime.datetime.now().astimezone() - started).total_seconds() > RUN_TIMEOUT:
-                process.kill()
-                raise Enum4linuxError(f"enum4linux no ha acabat en {RUN_TIMEOUT} s.")
         process.wait(timeout=30)
     finally:
         if process.poll() is None:
             process.kill()
+    if killed() == "aturat":
+        raise stoppable.Cancelled()
+    if killed() == "temps":
+        raise Enum4linuxError(f"enum4linux no ha acabat en {RUN_TIMEOUT} s.")
     output = "\n".join(lines)
     result = parse_output(output, host)
     result.update({
@@ -307,7 +311,7 @@ def run_enum(host, options=None, username="", password="", rid_range=DEFAULT_RID
 
 
 def run_range(network, options=None, username="", password="", rid_range=DEFAULT_RID_RANGE,
-              on_line=None, on_host=None):
+              on_line=None, on_host=None, cancel=None):
     """Descobreix els equips amb SMB del rang i els enumera un a un. Retorna la llista de resultats.
 
     on_host(índex, total, ip) s'avisa abans d'enumerar cada equip.
@@ -321,7 +325,7 @@ def run_range(network, options=None, username="", password="", rid_range=DEFAULT
         if on_host:
             on_host(index, len(hosts), host)
         try:
-            results.append(run_enum(host, options, username, password, rid_range, on_line))
+            results.append(run_enum(host, options, username, password, rid_range, on_line, cancel))
         except Enum4linuxError as exc:
             if on_line:
                 on_line(f"[E] {host}: {exc}")
@@ -374,7 +378,7 @@ _GROUP_RE = re.compile(r"group:\[([^\]]+)\]\s+rid:\[0x([0-9a-fA-F]+)\]")
 _MEMBER_RE = re.compile(r"^Group:\s*'?(.+?)'?\s+\(RID:\s*(\d+)\)\s+has member:\s*(.+)$")
 _RID_RE = re.compile(r"^(S-1-[\d-]+)-(\d+)\s+(.*?)\\(.+?)\s+\((Local|Domain) (User|Group)\)$")
 _SHARE_RE = re.compile(r"^\s+(\S(?:.*?\S)?)\s+(Disk|IPC|Printer)\s*(.*)$")
-_MAPPING_RE = re.compile(r"^//[^/\s]+/(.+?)\s+Mapping:\s*(\S+)\s+Listing:\s*(\S+)\s+Writing:\s*(\S+)")
+_MAPPING_RE = re.compile(r"^//[^/\s]+/(.+?)\s+Mapping:\s*(\S+?)\s*Listing:\s*(\S+?)\s*Writing:\s*(\S+)")
 _POLICY_RE = re.compile(r"^\s*(?:\[\+\]\s*)?([A-Za-z][A-Za-z ]+?):\s*(.+?)\s*$")
 
 

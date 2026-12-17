@@ -10,14 +10,16 @@ Amb l'assistent d'IA configurat (pestanya Quant a), les descripcions que arriben
 castellà es tradueixen al català i cada troballa es pot explicar en llenguatge senzill.
 """
 import threading
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.ai_assistant import AIAssistant, AIError, Anonymizer, is_configured, load_config
 from core.network_scanner import NetworkScanner
 from core.vuln_correlator import VulnerabilityCorrelator
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_PRIMARY_DARK, COLOR_SUCCESS, SEVERITY_COLORS
+from gui.widgets.table import Table
 from gui.widgets.ai_dialogs import ExplanationDialog
 from gui.widgets.log_console import LogConsole
 from gui.widgets.row_detail import row_detail
@@ -32,6 +34,7 @@ class VulnTab(ctk.CTkFrame):
         self._row_refs = {}        # id de la fila de la taula -> (ip, servei, vulnerabilitat)
         self._explanations = {}    # explicacions ja demanades a la IA
         self._translate_enabled = False  # es llegeix de la casella al fil principal (Tk no és segur entre fils)
+        self._stop = threading.Event()  # el de l'anàlisi en curs (core.cancel)
         self._build_ui()
 
     def _build_ui(self):
@@ -92,7 +95,7 @@ class VulnTab(ctk.CTkFrame):
         body.pack(fill="both", expand=True, padx=12, pady=6)
 
         columns = ("severity", "host", "service", "cve", "exploit", "description")
-        self.tree = ttk.Treeview(body, columns=columns, show="headings", height=10)
+        self.tree = Table(body, columns=columns, show="headings", height=10)
         row_detail(body, self.tree, self._detail_text).pack(side="bottom", fill="x", padx=8, pady=(4, 0))
         headings = {
             "severity": "Gravetat", "host": "Equip", "service": "Servei",
@@ -153,14 +156,17 @@ class VulnTab(ctk.CTkFrame):
             self.tree.delete(row)
 
         self._translate_enabled = self.translate_var.get()
+        self._stop = stoppable.begin("Anàlisi de vulnerabilitats")
         threading.Thread(target=self._analyze_worker, args=(hosts, self.online_var.get()), daemon=True).start()
 
     def _analyze_worker(self, hosts, use_online):
-        correlator = VulnerabilityCorrelator(use_online=use_online)
+        correlator = VulnerabilityCorrelator(use_online=use_online, cancel=self._stop)
         total_findings = 0
         foreign = []  # troballes amb la descripció en anglès o castellà (NVD)
         services = [(host, service) for host in hosts for service in host.services]
         for number, (host, service) in enumerate(services, 1):
+            if self._stop.is_set():
+                break
             label = f"{host.ip}:{service.port} ({service.product or service.service_name} {service.version})"
             self.after(0, lambda m=f"Analitzant {label}...": self.log_console.log(m))
             self.after(0, lambda m=f"Analitzant {label}: servei {number} de {len(services)}...": self._status(m))
@@ -175,11 +181,20 @@ class VulnTab(ctk.CTkFrame):
             for vuln in findings:
                 self.after(0, lambda h=host, s=service, v=vuln: self._insert_finding(h.ip, s, v))
 
+        if self._stop.is_set():
+            stoppable.end(self._stop)
+            self.after(0, self.sync_with_session)
+            self.after(0, lambda: self._finish(f"Anàlisi aturada: {total_findings} troballa(es)."))
+            return
         self.after(0, lambda: self.log_console.log(f"Anàlisi finalitzada. {total_findings} troballa(es) detectada(es)."))
+        self.after(0, lambda: self.app_state.telegram.notify_session(
+            self.app_state.session, "Anàlisi de vulnerabilitats CVE",
+            lambda ok, m: self.after(0, lambda: self.log_console.log(("✔ Telegram: " if ok else "✖ Telegram: ") + m))))
         # La taula mostra totes les troballes de la sessió, també les que s'havien trobat abans
         # (si la NVD no respon, l'anàlisi no en troba de noves però les anteriors es conserven)
         self.after(0, self.sync_with_session)
         note = self._translate(foreign)
+        stoppable.end(self._stop)
         self.after(0, lambda: self._finish(f"Anàlisi acabada: {total_findings} troballa(es).{note}"))
 
     def _insert_finding(self, ip, service, vuln):
@@ -197,7 +212,7 @@ class VulnTab(ctk.CTkFrame):
     def _row_values(ref):
         ip, service_label, vuln = ref
         exploit_text = "SÍ ⚠" if vuln.exploit_available else "No"
-        return (vuln.severity.value, ip, service_label, vuln.cve_id, exploit_text, vuln.description[:140])
+        return (vuln.severity.value, ip, service_label, vuln.cve_id, exploit_text, vuln.description)
 
     # ------------------------------------------------------------------ #
     # Assistent d'IA: traducció i explicacions
@@ -212,7 +227,9 @@ class VulnTab(ctk.CTkFrame):
         message = f"Traduint {len(vulns)} descripció(ns) al català amb IA..."
         self.after(0, lambda: (self.log_console.log(f"[IA] {message}"), self._status(message)))
         try:
-            translations = AIAssistant().translate([v.description for v in vulns])
+            translations = AIAssistant().translate([v.description for v in vulns], cancel=self._stop)
+        except stoppable.Cancelled:
+            return " Traducció aturada."
         except AIError as exc:
             self.after(0, lambda msg=str(exc): self.log_console.log(f"[IA] No s'ha pogut traduir: {msg}"))
             return " No s'han pogut traduir les descripcions (vegeu la consola)."
@@ -313,9 +330,14 @@ class VulnTab(ctk.CTkFrame):
         def on_done(code):
             self.after(0, lambda: self._nse_finished(code, result.get("findings") or []))
 
+        self._stop = stoppable.begin("Escaneig NSE", self.scanner.terminate)
         self.scanner.vuln_scan(target, on_output, on_result, on_done, use_sudo=self.nse_sudo_var.get())
 
     def _nse_finished(self, code, findings):
+        if self._stop.is_set():
+            stoppable.end(self._stop)
+            self._finish("Escaneig NSE aturat.")
+            return
         self.log_console.log(f"Escaneig NSE finalitzat (codi de sortida {code}).")
         nse_vulns = self._handle_nse_findings(findings)
         summary = f"Escaneig NSE acabat: {len(nse_vulns)} vulnerabilitat(s) confirmada(es)."
@@ -323,6 +345,7 @@ class VulnTab(ctk.CTkFrame):
 
         def worker():  # la traducció es fa fora del fil de la interfície
             note = self._translate(nse_vulns)
+            stoppable.end(self._stop)
             self.after(0, lambda: self._finish(summary + note))
 
         threading.Thread(target=worker, daemon=True).start()

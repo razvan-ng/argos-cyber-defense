@@ -10,11 +10,14 @@ from tkinter import messagebox, ttk
 
 import customtkinter as ctk
 
+from core import cancel as stoppable
 from core.nmap_modes import (
     ALL_PORTS, MODES, NmapModeError, library_available, normalize_ports, scan, summary_lines, validate_target,
 )
 from core.traceroute_tool import TracerouteRunner
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_DANGER, COLOR_PRIMARY_DARK, COLOR_SUCCESS
+from gui.widgets.row_detail import row_detail
+from gui.widgets.table import Table
 from gui.widgets.log_console import LogConsole
 
 PORT_MODE_QUICK = "Ports habituals (ràpid)"
@@ -24,10 +27,11 @@ MODE_LABELS = [f"{number}. {label}" for number, label in MODES.items()]
 
 
 class NetworkTab(ctk.CTkFrame):
-    def __init__(self, master, app_state, on_hosts_changed=None, **kwargs):
+    def __init__(self, master, app_state, on_hosts_changed=None, on_work_ip=None, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_state = app_state
         self.on_hosts_changed = on_hosts_changed
+        self.on_work_ip = on_work_ip
         self.tracer = TracerouteRunner()
         self._build_ui()
 
@@ -93,16 +97,12 @@ class NetworkTab(ctk.CTkFrame):
 
         tree_frame = ctk.CTkFrame(body)
         tree_frame.grid(row=0, column=0, sticky="nsew")
-        hint = ctk.CTkLabel(
-            tree_frame, text="Consell: fes doble clic sobre un equip per copiar la seva IP al camp d'objectiu. "
-                             "La fletxa amaga o mostra els seus ports.",
-            text_color="#5B6472", anchor="w",
-        )
-        hint.pack(side="bottom", fill="x", padx=8, pady=(0, 4))
+        ctk.CTkLabel(tree_frame, text="Doble clic en un equip per treballar-hi.", text_color="#5B6472",
+                     anchor="w").pack(side="bottom", fill="x", padx=8, pady=(0, 4))
 
         # Cada equip és una fila i, a sota, una fila per port obert (com a les pestanyes SSH i SMB)
         columns = ("hostname", "mac", "os", "services", "vulns")
-        self.tree = ttk.Treeview(tree_frame, columns=columns, show="tree headings", height=8)
+        self.tree = Table(tree_frame, columns=columns, show="tree headings", height=8)
         self.tree.heading("#0", text="IP / Port")
         self.tree.column("#0", width=170, stretch=False)
         headings = {"hostname": "Nom d'Host", "mac": "MAC", "os": "Sistema Operatiu",
@@ -117,6 +117,7 @@ class NetworkTab(ctk.CTkFrame):
         scroll.pack(side="right", fill="y", pady=4)
         self.tree.pack(fill="both", expand=True, padx=4, pady=4)
         self.tree.bind("<Double-1>", self._on_row_double_click)
+        row_detail(tree_frame, self.tree).pack(side="bottom", fill="x", padx=8, before=self.tree)
 
         self.log_console = LogConsole(body)
         self.log_console.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
@@ -147,8 +148,9 @@ class NetworkTab(ctk.CTkFrame):
         if not selection:
             return
         item = self.tree.parent(selection[0]) or selection[0]  # en una fila de port, l'IP és la de l'equip
-        self.target_entry.delete(0, "end")
-        self.target_entry.insert(0, self.tree.item(item, "text"))
+        if self.on_work_ip:
+            self.on_work_ip(self.tree.item(item, "text"))
+        return "break"  # el doble clic no desplega ni plega l'equip
 
     def _set_status(self, text, color=None):
         self.status_label.configure(text=text, text_color=color or COLOR_PRIMARY_DARK)
@@ -216,16 +218,23 @@ class NetworkTab(ctk.CTkFrame):
         self._set_running(True, f"Escanejant {target} ({MODES[mode].lower()})... "
                           + ("Els scripts de vulnerabilitats poden trigar uns minuts." if mode == 4 else ""))
 
+        stop = stoppable.begin("Escaneig de xarxa", stoppable.kill_children)
+
         def worker():
             try:
                 result = scan(mode, target, ports, os_detect=os_detect, udp=udp, sudo=self.sudo_var.get())
             except NmapModeError as exc:
-                message = str(exc)
+                message = "Escaneig aturat." if stop.is_set() else str(exc)
                 self.after(0, lambda: self._scan_failed(message))
                 return
             except Exception as exc:  # noqa: BLE001 - un error inesperat no ha de bloquejar la pestanya
-                message = f"Error inesperat en escanejar: {exc}"
+                message = "Escaneig aturat." if stop.is_set() else f"Error inesperat en escanejar: {exc}"
                 self.after(0, lambda: self._scan_failed(message))
+                return
+            finally:
+                stoppable.end(stop)
+            if stop.is_set():
+                self.after(0, lambda: self._scan_failed("Escaneig aturat."))
                 return
             self.after(0, lambda: self._scan_done(mode, result))
 
@@ -258,6 +267,12 @@ class NetworkTab(ctk.CTkFrame):
                    4: f"{len(result['findings'])} vulnerabilitat(s) coneguda(es) segons els scripts NSE en {ports} "
                       "servei(s); s'han afegit a l'auditoria (Tauler i Expedients). Cal verificar-les."}
         self._set_status(f"Escaneig acabat: {summary[mode]}", COLOR_SUCCESS)
+        names = {1: "nmap (descobriment d'equips)", 2: "nmap (ports oberts)", 3: "nmap (serveis i versions)",
+                 4: "nmap NSE (vulnerabilitats)"}
+        if self.app_state.telegram.notify_session(self.app_state.session, names.get(mode, "nmap"),
+                                                  lambda ok, m: self.after(0, lambda: self.log_console.log(
+                                                      ("✔ Telegram: " if ok else "✖ Telegram: ") + m))):
+            self.log_console.log("Enviant el resum de l'escaneig a Telegram...")
 
     # ------------------------------------------------------------------ #
     def _run_traceroute(self):
@@ -272,8 +287,12 @@ class NetworkTab(ctk.CTkFrame):
         def on_result(hops):
             self.app_state.set_traceroute(hops)
 
+        stop = stoppable.begin("Traceroute", self.tracer.terminate)
+
         def on_done(code):
-            self.after(0, lambda: (self._set_running(False), self._set_status("Preparat.")))
+            stoppable.end(stop)
+            self.after(0, lambda: (self._set_running(False),
+                                   self._set_status("Traçat aturat." if stop.is_set() else "Preparat.")))
             self._log(f"Traçat finalitzat (codi de sortida {code}).")
 
         self.tracer.trace(target, self._log, on_result, on_done)

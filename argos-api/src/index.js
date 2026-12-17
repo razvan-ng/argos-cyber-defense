@@ -12,14 +12,14 @@
  *                     de la resposta diu quina IA ha redactat el text.
  *   POST /v1/shodan   { accio: "host" | "search" | "count" | "info", ip, query, facets } -> resposta de Shodan
  *
- * Protecció: només s'admeten els models i les accions de SentinelX, la mida de les peticions és
+ * Protecció: només s'admeten les accions de SentinelX, la mida de les peticions és
  * limitada i cada ordinador té un màxim de consultes per minut. No es desa cap dada de les peticions.
  */
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-const GEMINI_MODELS = new Set(["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"]);
-const DEFAULT_MODEL = "gemini-3.5-flash";
-const GEMINI_FALLBACK = "gemini-3.5-flash-lite"; // si el model triat està saturat (503) o al límit (429)
-const GEMINI_TIMEOUTS = [75000, 45000]; // ms: model triat i model de reserva (la resta del temps, per a la IA de Cloudflare)
+// flash-lite respon en ~1 s i està molt menys saturat que flash, que queda de reserva
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK = "gemini-3.5-flash"; // si el primer està saturat (503) o al límit (429)
+const GEMINI_TIMEOUTS = [30000, 20000, 45000]; // ms per intent (la resta del temps, per a la IA de Cloudflare)
 const WORKERS_AI_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const MAX_OUTPUT_TOKENS = 8192;
 const SHODAN_URL = "https://api.shodan.io";
@@ -59,9 +59,12 @@ async function gemini(request, env) {
 
   let lastError = null;
   if (env.GEMINI_API_KEY) {
-    const first = GEMINI_MODELS.has(body.model) ? body.model : DEFAULT_MODEL;
-    const models = [...new Set([first, GEMINI_FALLBACK])];
+    // Sempre el mateix ordre, també per a les versions antigues de SentinelX que demanen flash
+    // Els 503 («high demand») de Google solen durar uns segons: es torna a provar el primer model abans de canviar
+    const models = [DEFAULT_MODEL, DEFAULT_MODEL, GEMINI_FALLBACK];
     for (const [index, model] of models.entries()) {
+      if (index === 1 && lastError?.status !== 503) continue;
+      if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
       // Temps màxim per intent: si Google es queda penjat es passa al model següent i a la IA de Cloudflare,
       // i SentinelX (que espera fins a 180 s) rep una resposta abans de rendir-se
       let upstream, text;

@@ -14,8 +14,10 @@ risc crític quan n'hi hagi.
 Nota: la correlació per versió és una simplificació amb finalitats
 docents; no substitueix un escàner CPE/CVE professional complet.
 """
+import collections
 import json
 import re
+import time
 
 import requests
 
@@ -40,13 +42,20 @@ RISKY_PROTOCOLS = {
 }
 
 NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+NVD_TIMEOUT = 20
+# Sense clau, la NVD admet 5 consultes cada 30 s; si se'n fan més, respon 429
+NVD_WINDOW_S = 30
+NVD_MAX_REQUESTS = 5
 
 
 class VulnerabilityCorrelator:
-    def __init__(self, use_online=True):
+    def __init__(self, use_online=True, cancel=None):
         self.use_online = use_online
+        self.cancel = cancel  # Event de core.cancel: deixa d'esperar la NVD si s'atura l'anàlisi
         self.local_db = self._load_local_db()
         self.exploit_intel = ExploitIntelligence()
+        self._nvd_cache = {}  # «producte versió» -> elements de la NVD (molts equips tenen el mateix servei)
+        self._nvd_calls = collections.deque()
 
     @staticmethod
     def _load_local_db():
@@ -132,25 +141,49 @@ class VulnerabilityCorrelator:
         return findings
 
     def _query_nvd(self, product, version, on_log=None):
-        findings = []
-        try:
-            query = f"{product} {version}".strip()
-            response = requests.get(
-                NVD_API_URL,
-                params={"keywordSearch": query, "resultsPerPage": 5},
-                timeout=8,
-            )
-            if response.status_code != 200:
-                if on_log:
-                    on_log(f"[AVÍS] La NVD API ha respost amb l'estat {response.status_code}.")
-                return findings
-            data = response.json()
-            for item in data.get("vulnerabilities", []):
-                findings.append(self._vulnerability_from_nvd_item(item))
-        except (requests.RequestException, ValueError) as exc:
+        query = f"{product} {version}".strip()
+        if query not in self._nvd_cache:
+            # També es desa el resultat buit d'un error: no es torna a esperar per al mateix servei
+            self._nvd_cache[query] = self._fetch_nvd(query, on_log)
+        return [self._vulnerability_from_nvd_item(item) for item in self._nvd_cache[query]]
+
+    def _fetch_nvd(self, query, on_log):
+        for attempt in range(2):
+            self._wait_nvd_turn(on_log)
+            if self.cancel is not None and self.cancel.is_set():
+                return []
+            try:
+                response = requests.get(NVD_API_URL, params={"keywordSearch": query, "resultsPerPage": 5},
+                                        timeout=NVD_TIMEOUT)
+            except requests.RequestException as exc:
+                problem = f"no respon ({exc.__class__.__name__})"
+            else:
+                if response.status_code == 200:
+                    try:
+                        return response.json().get("vulnerabilities", [])
+                    except ValueError:
+                        problem = "ha retornat una resposta no vàlida"
+                else:
+                    problem = f"ha respost amb l'estat {response.status_code}"
+            if attempt == 0 and on_log:
+                on_log(f"[AVÍS] La NVD {problem} per a «{query}»: es torna a provar.")
+        if on_log:
+            on_log(f"[AVÍS] La NVD {problem} per a «{query}»: només es fa servir el diccionari local.")
+        return []
+
+    def _wait_nvd_turn(self, on_log):
+        """Respecta el límit de la NVD sense clau (5 consultes cada 30 s)."""
+        now = time.monotonic()
+        while self._nvd_calls and now - self._nvd_calls[0] > NVD_WINDOW_S:
+            self._nvd_calls.popleft()
+        if len(self._nvd_calls) >= NVD_MAX_REQUESTS:
+            wait = NVD_WINDOW_S - (now - self._nvd_calls[0]) + 0.5
             if on_log:
-                on_log(f"[AVÍS] No s'ha pogut consultar la NVD API (mode local únicament): {exc}")
-        return findings
+                on_log(f"Esperant {wait:.0f} s pel límit de consultes de la NVD...")
+            end = now + wait
+            while time.monotonic() < end and not (self.cancel is not None and self.cancel.is_set()):
+                time.sleep(0.3)
+        self._nvd_calls.append(time.monotonic())
 
     @staticmethod
     def _vulnerability_from_nvd_item(item):

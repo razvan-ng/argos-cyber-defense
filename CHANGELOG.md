@@ -9,6 +9,33 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.12.0] - 2026-12
+
+### Afegit
+- **Telegram** (integració de Lluc Sarrà): pestanya Telegram, avisos automàtics en acabar l'escaneig de xarxa,
+  ssh-audit, enum4linux i l'anàlisi de CVE, botó «Envia a Telegram» a SSH i SMB, enviament de l'informe i del
+  PDF, mode d'ordres del bot (/estat, /resum, /troballes, /equips, /informe), historial i `telegram_cli.py`.
+  El token es desa al clauer del sistema.
+- **Xats autoritzats**: els avisos arriben als xats de la llista (els tres treballadors) i el bot no envia ni
+  respon res a cap altre xat. «Detecta xats» demana confirmació per a cada xat abans d'afegir-lo.
+- **Botó «Atura»** a la capçalera: surt mentre hi ha una anàlisi en curs (escaneig de xarxa, traceroute, OSINT,
+  ssh-audit, enum4linux, anàlisi de CVE, escaneig NSE i traducció) i l'atura.
+- **Equip de treball**: doble clic en un equip d'Auditoria de Xarxa, amb confirmació, i la IP passa a Xarxa,
+  SSH, SMB i a l'escaneig NSE. La capçalera mostra l'equip actual i es pot canviar amb un altre doble clic.
+
+### Millorat
+- **Taules sense text desbordat**: el text que no cap acaba en «…» i el text sencer surt a sota en seleccionar
+  la fila (ara també a Auditoria de Xarxa i a Sistema Local). Al Tauler, els títols llargs fan salts de línia.
+- **NVD**: cada producte i versió es consulta un sol cop (abans, el mateix OpenSSH a cada equip), es respecta
+  el límit de la NVD sense clau (5 consultes cada 30 s) en lloc de rebre errors 429, i es torna a provar un cop.
+- **IA més ràpida**: Gemini 3.5 Flash-Lite com a model principal (respon en ~1 s), Flash de reserva i la IA de
+  Cloudflare si cap dels dos respon. Les descripcions repetides es tradueixen un sol cop.
+
+### Corregit
+- enum4linux ja no es pot quedar penjat si no escriu res (p. ex. polenum): s'atura en esgotar el temps.
+- Els recursos compartits amb els camps enganxats a la sortida d'enum4linux («Mapping: OKListing: OK») es
+  detecten bé.
+
 ## [2.11.0] - 2026-12
 
 ### Afegit
