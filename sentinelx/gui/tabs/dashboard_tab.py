@@ -112,9 +112,6 @@ class DashboardTab(ctk.CTkFrame):
             actions_frame, text="Anar a Sistema Local", command=lambda: self.switch_tab("Sistema Local")
         ).grid(row=0, column=2, padx=6)
         ctk.CTkButton(
-            actions_frame, text="Generar Informe", command=lambda: self.switch_tab("Informes")
-        ).grid(row=0, column=3, padx=6)
-        ctk.CTkButton(
             actions_frame, text="Actualitzar Tauler", command=self.refresh,
             fg_color="transparent", border_width=1, border_color=COLOR_PRIMARY_DARK,
             text_color=COLOR_PRIMARY_DARK, hover_color=COLOR_TAB_BAR,

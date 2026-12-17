@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 from core.models import Severity, Vulnerability
+from core.ssh_audit_ca import translate
 
 SSH_AUDIT_URL = "https://github.com/jtesta/ssh-audit"
 HARDENING_URL = "https://www.ssh-audit.com/hardening_guides.html"
@@ -159,7 +160,7 @@ def parse_output(data, host, port):
                 "nom": algorithm,
                 "estat": FAIL if notes.get("fail") else WARN if notes.get("warn") else OK,
                 "detall": ", ".join(details),
-                "notes": {level: list(notes.get(level) or []) for level in ("fail", "warn", "info") if notes.get(level)},
+                "notes": {level: [translate(n) for n in notes.get(level)] for level in ("fail", "warn", "info") if notes.get(level)},
             })
         categories.append({"clau": key, "nom": name, "elements": items})
 
@@ -171,7 +172,7 @@ def parse_output(data, host, port):
                 for entry in entries or []:
                     recommendations.append({
                         "nivell": level, "accio": actions.get(action, action), "categoria": category,
-                        "nom": entry.get("name", ""), "nota": entry.get("notes", ""),
+                        "nom": entry.get("name", ""), "nota": translate(entry.get("notes", "")),
                     })
 
     protocol = str(banner.get("protocol") or "")
@@ -192,7 +193,7 @@ def parse_output(data, host, port):
         "cves": [{"cve": c.get("name", ""), "cvss": c.get("cvssv2"), "descripcio": c.get("description", "")}
                  for c in data.get("cves") or []],
         "recomanacions": recommendations,
-        "notes": list(data.get("additional_notes") or []),
+        "notes": [translate(n) for n in data.get("additional_notes") or []],
     }
 
 

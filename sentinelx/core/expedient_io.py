@@ -57,7 +57,7 @@ def load_expedient_file(path):
     }
 
 
-def export_audit_file(path, expedient, report_data, title="", pdf_bytes=None):
+def export_audit_file(path, expedient, report_data, title="", pdf_bytes=None, company_pdf=None):
     """Desa l'auditoria en un fitxer que es puja al portal (Puja una auditoria)."""
     payload = {
         "format": AUDIT_FORMAT,
@@ -69,6 +69,8 @@ def export_audit_file(path, expedient, report_data, title="", pdf_bytes=None):
     }
     if pdf_bytes:
         payload["pdf"] = base64.b64encode(pdf_bytes).decode("ascii")
+    if company_pdf:
+        payload["pdf_empresa"] = base64.b64encode(company_pdf).decode("ascii")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
     return path

@@ -237,11 +237,13 @@ class PortalClient:
         """Auditoria completa (camp "dades" amb el mateix format que build_report_data)."""
         return self._request("GET", "informes.php", params={"id": int(report_id)}).get("informe", {})
 
-    def save_audit(self, expedient_id, report_data, title="", publish=False, pdf_bytes=None, report_id=None):
+    def save_audit(self, expedient_id, report_data, title="", publish=False, pdf_bytes=None, report_id=None,
+                   company_pdf=None):
         """Desa l'auditoria a l'expedient.
 
         Amb report_id s'actualitza aquest esborrany (sincronització automàtica); sense, se'n crea
-        un de nou. Amb publish=True, el client la podrà consultar a l'Àrea de clients.
+        un de nou. Amb publish=True, el client la podrà consultar a l'Àrea de clients. company_pdf és
+        l'informe per a l'empresa redactat amb IA.
         """
         payload = {
             "expedient_id": int(expedient_id),
@@ -253,4 +255,6 @@ class PortalClient:
             payload["informe_id"] = int(report_id)
         if pdf_bytes:
             payload["pdf"] = base64.b64encode(pdf_bytes).decode("ascii")
+        if company_pdf:
+            payload["pdf_empresa"] = base64.b64encode(company_pdf).decode("ascii")
         return self._request("POST", "informes.php", payload)

@@ -13,6 +13,7 @@ from core.dependency_check import run_health_check, run_optional_check
 from core.updates import RELEASES_PAGE, UpdateCheckError, check_latest
 from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, COPYRIGHT, DOCUMENTATION_URL, PROJECT_LABEL
 from gui.theme import LOGO_HORIZONTAL, load_logo
+from gui.widgets.ai_settings import AISettings
 from gui.widgets.update_dialog import UpdateDialog
 
 TEAM_MEMBERS = [
@@ -69,6 +70,8 @@ class AboutTab(ctk.CTkFrame):
         self.edb_label.pack(side="left", padx=6)
         self.edb_btn = ctk.CTkButton(edb_row, text="", command=self._update_exploitdb)
         self.edb_btn.pack(side="left", padx=6)
+
+        AISettings(container).pack(fill="x", padx=20, pady=(0, 24))
 
         ctk.CTkLabel(
             container,

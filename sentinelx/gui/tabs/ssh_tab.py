@@ -3,7 +3,7 @@
 Fa servir el mòdul core/ssh_audit.py, el mateix que l'script auditoria_ssh.py. Els resultats es
 mostren en forma d'arbre (servidor, claus d'host, xifratge, MAC, intercanvi de claus, mètodes
 d'autenticació i recomanacions) i passen a la sessió d'auditoria: les troballes s'afegeixen al
-servei SSH de l'equip, de manera que el Tauler, els Informes i els Expedients les fan servir.
+servei SSH de l'equip, de manera que el Tauler i els Expedients les fan servir.
 """
 import threading
 from tkinter import messagebox, ttk
@@ -167,7 +167,7 @@ class SshTab(ctk.CTkFrame):
         summary = audit["resum"]
         self._set_status(f"Auditoria acabada: {summary['obsolets']} element(s) obsolet(s) o insegur(s), "
                          f"{summary['avisos']} avís(os) i {summary['correctes']} correcte(s). S'han afegit a "
-                         "l'auditoria (Tauler, Informes i Expedients).",
+                         "l'auditoria (Tauler i Expedients).",
                          COLOR_DANGER if summary["obsolets"] else COLOR_SUCCESS)
 
     # ------------------------------------------------------------------ #

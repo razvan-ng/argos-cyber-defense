@@ -3,7 +3,7 @@
 Les quatre modalitats (descobriment d'hosts, ports oberts, serveis i versions, i vulnerabilitats amb
 els scripts NSE) són les de l'script escaneig.py de Mouhammed Oualy, a través del mòdul comú
 core/nmap_modes.py. Els resultats passen a la sessió d'auditoria, de manera que el Tauler, la
-pestanya Vulnerabilitats, els Informes i els Expedients els fan servir com la resta.
+pestanya Vulnerabilitats i els Expedients els fan servir com la resta.
 """
 import threading
 from tkinter import messagebox, ttk
@@ -256,7 +256,7 @@ class NetworkTab(ctk.CTkFrame):
         summary = {1: f"{len(hosts)} host(s) actiu(s).", 2: f"{ports} port(s) obert(s) en {len(hosts)} host(s).",
                    3: f"{ports} servei(s) identificat(s) en {len(hosts)} host(s).",
                    4: f"{len(result['findings'])} vulnerabilitat(s) coneguda(es) segons els scripts NSE en {ports} "
-                      "servei(s); s'han afegit a l'auditoria (Tauler, Informes i Expedients). Cal verificar-les."}
+                      "servei(s); s'han afegit a l'auditoria (Tauler i Expedients). Cal verificar-les."}
         self._set_status(f"Escaneig acabat: {summary[mode]}", COLOR_SUCCESS)
 
     # ------------------------------------------------------------------ #

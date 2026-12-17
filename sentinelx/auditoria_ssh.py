@@ -2,8 +2,7 @@
 """Auditoria de seguretat d'un servidor SSH amb ssh-audit, des del terminal (SentinelX Audit Suite).
 
 Fa servir el mòdul core/ssh_audit.py, el mateix que la pestanya Auditoria SSH de l'aplicació. Cada
-auditoria es desa en una sessió de SentinelX (auditories_ssh.json, a la carpeta de configuració),
-que es pot obrir a la pestanya Informes amb «Carregar Sessió».
+auditoria es desa en una sessió de SentinelX (auditories_ssh.json, a la carpeta de configuració).
 
 Ús (des de la carpeta de SentinelX):
     venv/bin/python3 auditoria_ssh.py

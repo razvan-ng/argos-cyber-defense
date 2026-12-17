@@ -9,6 +9,20 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.11.0] - 2026-12
+
+### Afegit
+- **Botó «Sincronitza amb el portal»** a la capçalera: desa l'auditoria a l'expedient obert amb l'informe
+  tècnic i l'informe per a l'empresa (IA), i mostra l'estat i l'hora de l'última sincronització.
+- **Informe per a l'empresa al portal**: es redacta automàticament amb IA en sincronitzar, desar, publicar o
+  exportar, i el client i l'administració el poden descarregar des de l'informe (portal 3.7.0). Si la sessió no
+  ha canviat, es reaprofita l'últim; si la IA no respon, l'auditoria es desa igualment.
+
+### Canviat
+- **Notes d'ssh-audit en català** (algorismes, recomanacions i notes addicionals).
+- **S'ha eliminat la pestanya Informes**: els informes es generen en sincronitzar amb el portal. La configuració
+  de la IA (clau pròpia de Gemini i anonimització) és ara a Quant a / Crèdits.
+
 ## [2.10.2] - 2026-12
 
 ### Millorat

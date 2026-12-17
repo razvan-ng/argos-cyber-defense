@@ -5,7 +5,7 @@ una IP, un nom d'equip o un rang de xarxa (en aquest cas, primer es busquen amb 
 amb el port 139 o 445 obert) i tria què vol enumerar. La sortida d'enum4linux es veu en directe i,
 en acabar, els resultats es mostren en forma d'arbre, amb la informació sensible o explotable
 ressaltada en vermell (explotable) o en taronja (sensible). Cada enumeració es desa a la sessió
-d'auditoria i les troballes passen al servei SMB de l'equip (Tauler, Informes i Expedients).
+d'auditoria i les troballes passen al servei SMB de l'equip (Tauler i Expedients).
 """
 import threading
 from tkinter import messagebox, ttk
@@ -272,7 +272,7 @@ class SmbTab(ctk.CTkFrame):
         explotables = sum(r["resum"]["explotables"] for r in results)
         sensibles = sum(r["resum"]["sensibles"] for r in results)
         self._set_status(f"Enumeració acabada: {len(results)} equip(s), {explotables} element(s) explotable(s) i "
-                         f"{sensibles} de sensible(s). S'han afegit a l'auditoria (Tauler, Informes i Expedients).",
+                         f"{sensibles} de sensible(s). S'han afegit a l'auditoria (Tauler i Expedients).",
                          COLOR_DANGER if explotables else COLOR_SUCCESS)
 
     def _clear_output(self):

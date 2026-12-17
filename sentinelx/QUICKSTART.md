@@ -67,7 +67,8 @@ arreglar primer?", ordenada per gravetat.
 
 ## 6. Genera l'informe
 
-A la pestanya **Informes**, exporta el resultat en HTML, PDF, JSON o CSV.
+Amb l'expedient obert, prem **Sincronitza amb el portal** (a la capçalera): es desen l'informe tècnic i
+l'informe per a l'empresa (IA), que el client descarrega des del portal.
 
 ## 7. Desa-la a l'expedient del client
 

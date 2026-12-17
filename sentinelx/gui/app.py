@@ -3,6 +3,7 @@ import os
 import sys
 import threading
 import tkinter
+from tkinter import messagebox
 
 import customtkinter as ctk
 
@@ -14,13 +15,13 @@ from gui.tabs.network_tab import NetworkTab
 from gui.tabs.osint_tab import OsintTab
 from gui.tabs.portal_tab import PortalTab
 from gui.tabs.recon_tab import ReconTab
-from gui.tabs.report_tab import ReportTab
 from gui.tabs.smb_tab import SmbTab
 from gui.tabs.ssh_tab import SshTab
 from gui.tabs.system_tab import SystemTab
 from gui.tabs.vuln_tab import VulnTab
 from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, apply_theme
-from gui.theme import COLOR_ACCENT, COLOR_BACKGROUND, COLOR_HEADER, FONT_DISPLAY_FAMILY
+from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BACKGROUND, COLOR_DANGER, COLOR_HEADER, COLOR_SUCCESS
+from gui.theme import FONT_DISPLAY_FAMILY
 from gui.theme import LOGO_ICON_ICO, LOGO_ICON_PNG, LOGO_SYMBOL_DARK, load_logo
 from gui.widgets.dependency_dialog import DependencyDialog
 from gui.widgets.update_dialog import UpdateDialog
@@ -64,6 +65,15 @@ class SentinelXApp(ctk.CTk):
         ctk.CTkLabel(
             header, text=f"{COMPANY_NAME.upper()}  ", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color=COLOR_ACCENT
         ).pack(side="right", padx=16)
+        # Desa l'auditoria a l'expedient obert amb l'informe tècnic i l'informe per a l'empresa (IA)
+        self.sync_btn = ctk.CTkButton(
+            header, text="Sincronitza amb el portal", width=200, command=self._sync_portal,
+            fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_HEADER,
+            font=(FONT_DISPLAY_FAMILY, 13, "bold"),
+        )
+        self.sync_btn.pack(side="right")
+        self.sync_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12), text_color="#8196AD")
+        self.sync_label.pack(side="right", padx=12)
         ctk.CTkLabel(header, text=f"v{APP_VERSION}", font=(FONT_DISPLAY_FAMILY, 11), text_color="#8196AD").pack(side="left")
         # Línia d'accent en cian sota la capçalera, com a la web corporativa
         ctk.CTkFrame(self, height=3, fg_color=COLOR_ACCENT, corner_radius=0).pack(fill="x", side="top")
@@ -94,12 +104,12 @@ class SentinelXApp(ctk.CTk):
         tab_smb = self.tabview.add(TAB_SMB)
         tab_system = self.tabview.add("Sistema Local")
         tab_vuln = self.tabview.add("Vulnerabilitats i CVE")
-        tab_report = self.tabview.add("Informes")
         tab_about = self.tabview.add("Quant a / Crèdits")
 
         self.dashboard_tab = DashboardTab(tab_dashboard, self.app_state, switch_tab=self.switch_tab)
         self.dashboard_tab.pack(fill="both", expand=True)
-        self.portal_tab = PortalTab(tab_portal, self.app_state, on_expedient_changed=self._on_expedient_changed)
+        self.portal_tab = PortalTab(tab_portal, self.app_state, on_expedient_changed=self._on_expedient_changed,
+                                    on_sync_status=self._on_sync_status)
         self.portal_tab.pack(fill="both", expand=True)
         self.recon_tab = ReconTab(tab_recon, self.app_state, on_hosts_changed=self._on_hosts_changed)
         self.recon_tab.pack(fill="both", expand=True)
@@ -113,8 +123,6 @@ class SentinelXApp(ctk.CTk):
         SystemTab(tab_system, self.app_state).pack(fill="both", expand=True)
         self.vuln_tab = VulnTab(tab_vuln, self.app_state)
         self.vuln_tab.pack(fill="both", expand=True)
-        self.report_tab = ReportTab(tab_report, self.app_state, switch_tab=self.switch_tab)
-        self.report_tab.pack(fill="both", expand=True)
         AboutTab(tab_about).pack(fill="both", expand=True)
 
         self.tabview.set(TAB_DASHBOARD)
@@ -130,7 +138,7 @@ class SentinelXApp(ctk.CTk):
         elif current == TAB_PORTAL:
             self.portal_tab.refresh()
         elif current == TAB_SSH:
-            self.ssh_tab.sync_with_session()  # p. ex. després de carregar una sessió a Informes
+            self.ssh_tab.sync_with_session()
         elif current == TAB_SMB:
             self.smb_tab.sync_with_session()
 
@@ -140,15 +148,25 @@ class SentinelXApp(ctk.CTk):
         self.ssh_tab.sync_with_session()
         self.smb_tab.sync_with_session()
         self.recon_tab.sync_with_session()
-        self.report_tab.set_target(self.app_state.session.target)
         self.dashboard_tab.refresh()
 
     def _on_hosts_changed(self):
         """Quan un escaneig o el reconeixement passiu afegeix equips, la resta de pestanyes els mostren."""
         self.network_tab.sync_with_session()
         self.vuln_tab.sync_with_session()
-        self.report_tab.set_target(self.app_state.session.target)
         self.dashboard_tab.refresh()
+
+    def _sync_portal(self):
+        problem = self.portal_tab.sync_now()
+        if problem:
+            self.switch_tab(TAB_PORTAL)
+            messagebox.showinfo("Sincronitza amb el portal", problem, parent=self)
+
+    def _on_sync_status(self, text, color, busy):
+        self.sync_btn.configure(state="disabled" if busy else "normal",
+                                text="Sincronitzant..." if busy else "Sincronitza amb el portal")
+        # Colors més clars perquè es llegeixin sobre la capçalera fosca
+        self.sync_label.configure(text=text, text_color={COLOR_SUCCESS: "#6FCF97", COLOR_DANGER: "#FF8A80"}.get(color, "#8196AD"))
 
     def _show_dependency_check(self):
         DependencyDialog(self, on_continue=lambda: None)

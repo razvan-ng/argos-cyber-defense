@@ -56,9 +56,9 @@ realitzar auditories tècniques completes:
    - **Escaneig actiu**: executa els scripts de vulnerabilitats de nmap (NSE, `--script vuln`)
      directament contra un objectiu, que confirmen la troballa interactuant amb el servei real.
    La taula de resultats es pot filtrar en temps real per IP, servei, CVE, gravetat o text lliure.
-5. **Generador d'Informes** — exportació a HTML, PDF, JSON i CSV amb resum executiu, matriu de
-   troballes, reforçament del sistema local i pla de millora, i **informe senzill per a l'empresa**
-   redactat amb l'assistent d'IA (vegeu l'apartat 10).
+5. **Informes al portal** — el botó **Sincronitza amb el portal** de la capçalera desa l'auditoria a
+   l'expedient amb l'informe tècnic en PDF (resum executiu, matriu de troballes, reforçament i pla de
+   millora) i l'**informe senzill per a l'empresa** redactat amb l'assistent d'IA (vegeu l'apartat 10).
 6. **Sessions d'auditoria** — desar i carregar l'estat complet d'una auditoria en JSON, i
    **comparar-lo amb una auditoria anterior (baseline)** per detectar equips, ports o
    vulnerabilitats nous des de l'última revisió.
@@ -217,7 +217,7 @@ sentinelx/
 │   ├── app.py                    # Finestra principal
 │   ├── theme.py                  # Identitat corporativa (des de branding.json) i colors
 │   ├── widgets/                  # Consola, dependències, comparació i diàlegs del portal
-│   └── tabs/                     # Pestanyes: Tauler, Expedients, Reconeixement, OSINT, Xarxa, Sistema, CVE, Informes, Quant a
+│   └── tabs/                     # Pestanyes: Tauler, Expedients, Reconeixement, OSINT, Xarxa, SSH, SMB, Sistema, CVE, Quant a
 └── utils/
     ├── askpass.py                 # Finestra de contrasenya de sudo quan no hi ha terminal
     ├── shell.py                   # Execució asíncrona de comandes externes
@@ -380,7 +380,7 @@ no passen la primera capçalera a PHP). Les respostes són JSON amb el camp `ok`
 | *Només els administradors poden iniciar la sessió a SentinelX* | L'usuari és un client. Feu servir un usuari administrador. |
 | *La sessió ha caducat* | Han passat 8 hores o un administrador ha tancat la sessió. Torneu a iniciar-la. |
 | *El portal redirigeix la petició a...* | Feu servir l'adreça exacta que indica el missatge (p. ex. sense `www`). |
-| *La petició supera la mida màxima permesa* | Desmarqueu «Inclou l'informe PDF» o reduïu l'abast de l'auditoria. |
+| *La petició supera la mida màxima permesa* | Reduïu l'abast de l'auditoria (o dividiu-la en diversos expedients). |
 
 ## 8. Reconeixement passiu amb Shodan
 
@@ -473,7 +473,8 @@ persones sense coneixements tècnics. Si Gemini està saturat, prova un model m�
 l'API d'Argos, si Gemini no està disponible, respon la IA de Cloudflare (Gemma 4). L'informe i les
 explicacions indiquen quina IA ha redactat el text.
 
-- **Informe senzill per a l'empresa** (pestanya Informes): PDF per a la direcció amb el nivell de risc,
+- **Informe senzill per a l'empresa** (es genera en sincronitzar amb el portal i el client el descarrega
+  des de l'informe): PDF per a la direcció amb el nivell de risc,
   un resum, els riscos principals explicats sense tecnicismes (què passa, què podria passar, urgència i
   què cal fer), recomanacions i glossari.
 - **Explica amb IA** (pestanya Vulnerabilitats i CVE, o doble clic sobre una troballa): què és, quin
@@ -491,7 +492,7 @@ pròpia només cal si es vol fer servir la de l'usuari:
 1. Creeu una clau a [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Si Google respon
    que el pla gratuït no està disponible per al projecte, cal activar-hi la facturació
    ([aistudio.google.com/billing](https://aistudio.google.com/billing)) o fer servir un altre projecte.
-2. Pestanya **Informes** → apartat «Informe senzill per a l'empresa» → enganxeu la clau, **Desa** i
+2. Pestanya **Quant a / Crèdits** → apartat «Assistent d'IA» → enganxeu la clau, **Desa** i
    **Comprova**. Es desa a `~/.config/sentinelx/ia.json` (permisos `600`); la variable d'entorn
    `GEMINI_API_KEY` té prioritat. El model per defecte és `gemini-flash-latest`.
 
@@ -515,7 +516,7 @@ SentinelX) fan servir el mòdul `core/nmap_modes.py`, basat en la llibreria
 | 3. Serveis i versions | `-sV --open` (i `-O`, `-sU` opcionals) | un port, un rang o tots els ports |
 | 4. Vulnerabilitats conegudes | `-sV --script vuln --open` | els serveis dels ports indicats |
 
-Els resultats passen a la sessió d'auditoria (Tauler, Informes i Expedients). A la modalitat 4,
+Els resultats passen a la sessió d'auditoria (Tauler i Expedients). A la modalitat 4,
 SentinelX hi afegeix les troballes «VULNERABLE» dels scripts NSE i els CVE que llista l'script
 `vulners` (els 20 de més puntuació per servei). `vulners` compara només el número de versió: en
 distribucions com Ubuntu, que corregeixen errors sense canviar-lo, cal verificar cada CVE.
@@ -543,10 +544,9 @@ Per a cada servidor es mostra en forma d'arbre:
   es marquen com a avís;
 - les recomanacions d'ssh-audit.
 
-L'auditoria es desa a la sessió (i als fitxers de sessió, a l'informe JSON i a la secció «Auditoria
-SSH» dels informes HTML i PDF), i les troballes s'afegeixen al servei SSH de l'equip (Tauler,
-Informes i Expedients). L'script desa les auditories a `auditories_ssh.json`, dins la carpeta de
-configuració de SentinelX, que es pot obrir a Informes amb «Carregar Sessió».
+L'auditoria es desa a la sessió (i a la secció «Auditoria SSH» de l'informe tècnic), i les troballes
+s'afegeixen al servei SSH de l'equip (Tauler i Expedients). Les notes d'ssh-audit es mostren en català.
+L'script desa les auditories a `auditories_ssh.json`, dins la carpeta de configuració de SentinelX.
 
 ```bash
 venv/bin/python3 auditoria_ssh.py
@@ -573,9 +573,8 @@ polenum per a la política de contrasenyes.
   (sessió nul·la, recursos llegibles o amb escriptura) es ressalta en vermell, i la sensible
   (usuaris enumerables, política feble, comptes privilegiats) en taronja.
 
-Els resultats es desen a la sessió (fitxers de sessió, informe JSON i secció «Enumeració SMB» dels
-informes HTML i PDF) i les troballes s'afegeixen al servei SMB de l'equip (Tauler, Informes i
-Expedients). L'script desa les enumeracions a `enumeracions_smb.json` i pot exportar l'última a JSON.
+Els resultats es desen a la sessió (i a la secció «Enumeració SMB» de l'informe tècnic) i les troballes
+s'afegeixen al servei SMB de l'equip (Tauler i Expedients). L'script desa les enumeracions a `enumeracions_smb.json` i pot exportar l'última a JSON.
 
 ```bash
 venv/bin/python3 enumeracio_smb.py

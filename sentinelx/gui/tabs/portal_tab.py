@@ -25,6 +25,8 @@ from core.expedient_io import ExpedientFileError, export_audit_file, load_expedi
 from core.portal_client import (
     PortalAuthError, PortalBlockedError, PortalClient, PortalError, load_settings, save_settings,
 )
+from core.ai_assistant import AIError, AIAssistant, Anonymizer
+from core.ai_assistant import load_config as load_ai_config
 from core.report_generator import ReportGenerator
 from core.session_io import compare_sessions, session_from_report_data, session_to_dict
 from gui.theme import (
@@ -40,10 +42,13 @@ ALL_COMPANIES = "Totes les empreses"
 
 
 class PortalTab(ctk.CTkFrame):
-    def __init__(self, master, app_state, on_expedient_changed=None, **kwargs):
+    def __init__(self, master, app_state, on_expedient_changed=None, on_sync_status=None, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_state = app_state
         self.on_expedient_changed = on_expedient_changed
+        self.on_sync_status = on_sync_status  # botó de sincronització de la capçalera: (text, color, ocupat)
+        self._company_cache = (None, None)  # (hash de la sessió, PDF de l'informe per a l'empresa)
+        self._syncing = False
         self.settings = load_settings()
         self.client = None
         self._companies = {}
@@ -132,8 +137,6 @@ class PortalTab(ctk.CTkFrame):
         self.auto_var = ctk.BooleanVar(value=self.settings.get("sincronitzacio_automatica", True))
         ctk.CTkCheckBox(options, text="Desa automàticament els resultats a l'expedient (connexió directa)",
                         variable=self.auto_var, command=self._save_preferences).pack(side="left")
-        self.pdf_var = ctk.BooleanVar(value=True)
-        ctk.CTkCheckBox(options, text="Inclou l'informe PDF en desar o exportar", variable=self.pdf_var).pack(side="left", padx=16)
 
         actions = ctk.CTkFrame(active, fg_color="transparent")
         actions.pack(fill="x", padx=16, pady=(10, 14))
@@ -256,6 +259,8 @@ class PortalTab(ctk.CTkFrame):
     def _on_error(self, exc, quiet=False):
         self._set_busy(False)
         self._log(f"[ERROR] {exc}")
+        if self._syncing:
+            self._sync_status("Error en sincronitzar", COLOR_DANGER)
         if isinstance(exc, PortalAuthError) and self.client is not None:
             self.client.token = ""
             self.refresh()
@@ -466,18 +471,23 @@ class PortalTab(ctk.CTkFrame):
         generator = self._generator()
         title = self._default_title()
         draft_id = self.app_state.portal_draft_id
-        with_pdf = bool(self.pdf_var.get()) and not quiet
+        with_pdf = not quiet  # la sincronització automàtica en segon pla només envia les dades
         session_hash = self._session_hash()
+        if not quiet:
+            self._sync_status("Sincronitzant...", None, busy=True)
 
         def task():
             report_data = generator.build_report_data()
             pdf_bytes = self._build_pdf(generator) if with_pdf else None
+            company_pdf = self._company_pdf(generator, session_hash) if with_pdf else None
             try:
-                return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes, report_id=draft_id)
+                return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes, report_id=draft_id,
+                                         company_pdf=company_pdf)
             except PortalError as exc:
                 # L'esborrany s'ha publicat o esborrat des de la web: se'n crea un de nou
                 if draft_id and ("publicat" in str(exc) or "no correspon" in str(exc)):
-                    return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes)
+                    return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes,
+                                             company_pdf=company_pdf)
                 raise
 
         def done(result):
@@ -485,7 +495,11 @@ class PortalTab(ctk.CTkFrame):
             self.app_state.portal_draft_id = None if publish else report.get("id")
             self._last_sync_hash = session_hash
             now = datetime.datetime.now().strftime("%H:%M")
-            self._log(f"{'Publicada' if publish else 'Desada'} a l'expedient (informe #{report.get('id')}) a les {now}.")
+            self._log(f"{'Publicada' if publish else 'Desada'} a l'expedient (informe #{report.get('id')}) a les {now}"
+                      + (": dades, informe tècnic i informe per a l'empresa." if report.get("te_pdf_empresa")
+                         else ", sense l'informe per a l'empresa." if with_pdf else "."))
+            if not quiet:
+                self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
             self.refresh()
             if publish:
                 url = report.get("url_admin") or report.get("url_client")
@@ -514,14 +528,16 @@ class PortalTab(ctk.CTkFrame):
             return
         generator = self._generator()
         title = self._default_title()
-        with_pdf = bool(self.pdf_var.get())
+        session_hash = self._session_hash()
+        self._sync_status("Exportant...", None, busy=True)
 
         def task():
-            pdf_bytes = self._build_pdf(generator) if with_pdf else None
-            return export_audit_file(path, expedient, generator.build_report_data(), title, pdf_bytes)
+            return export_audit_file(path, expedient, generator.build_report_data(), title, self._build_pdf(generator),
+                                     self._company_pdf(generator, session_hash))
 
         def done(saved_path):
             self._log(f"Auditoria exportada a {saved_path}.")
+            self._sync_status("Exportat", COLOR_SUCCESS)
             messagebox.showinfo(
                 "Auditoria exportada",
                 f"S'ha desat el fitxer:\n{saved_path}\n\nPugeu-lo a la web: Administració → Informes → Puja una auditoria. "
@@ -530,6 +546,67 @@ class PortalTab(ctk.CTkFrame):
             )
 
         self._run("Exportant l'auditoria...", task, done)
+
+    # ------------------------------------------------------------------ #
+    # Sincronització (botó de la capçalera) i informe per a l'empresa
+    # ------------------------------------------------------------------ #
+    def _sync_status(self, text, color, busy=False):
+        self._syncing = busy
+        if self.on_sync_status:
+            self.on_sync_status(text, color, busy)
+
+    def sync_now(self):
+        """Desa l'auditoria a l'expedient obert amb l'informe tècnic i l'informe per a l'empresa.
+
+        Retorna un missatge si no es pot sincronitzar (i què cal fer), o "" si s'ha començat.
+        """
+        if self._busy:
+            return ""
+        if not self.app_state.active_expedient:
+            return "Obriu primer un expedient del portal."
+        if not self.app_state.has_results():
+            return "Encara no hi ha resultats per sincronitzar."
+        if self.app_state.portal_mode != "api":
+            self._export_file()  # expedient obert des d'un fitxer: s'exporta per pujar-lo a la web
+            return ""
+        if self.client is None or not self.client.logged_in:
+            return "Inicieu la sessió al portal."
+        self._save(publish=False)
+        return ""
+
+    def _company_pdf(self, generator, session_hash):
+        """Informe per a l'empresa redactat amb IA, en PDF (s'executa en el fil de treball).
+
+        Si la sessió no ha canviat des de l'últim, es reaprofita. Si la IA no respon, retorna None i
+        l'auditoria es desa igualment, sense aquest informe.
+        """
+        if self._company_cache[0] == session_hash:
+            return self._company_cache[1]
+        self._ui(lambda: self._log("Redactant l'informe per a l'empresa amb IA..."))
+        self._ui(lambda: self._sync_status("Redactant l'informe per a l'empresa...", None, busy=True))
+        session = self.app_state.session
+        client_name = ((self.app_state.active_expedient or {}).get("empresa") or {}).get("nom", "")
+        try:
+            report = AIAssistant().company_report(session, client_name,
+                                                  Anonymizer(session, enabled=load_ai_config()["anonymize"]))
+        except AIError as exc:
+            self._ui(lambda e=exc: self._log(f"[AVÍS] No s'ha pogut redactar l'informe per a l'empresa: {e}"))
+            return None
+        fd, path = tempfile.mkstemp(suffix=".pdf", prefix="sentinelx_empresa_")
+        os.close(fd)
+        try:
+            generator.generate_company_pdf(report, path, client_name)
+            with open(path, "rb") as f:
+                pdf = f.read()
+        except ImportError:
+            return None
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        self._company_cache = (session_hash, pdf)
+        return pdf
 
     @staticmethod
     def _build_pdf(generator):

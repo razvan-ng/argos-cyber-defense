@@ -183,7 +183,7 @@ class AIAssistant:
         self.provider = ""  # quina IA ha redactat la darrera resposta (p. ex. «Google Gemini (gemini-3.5-flash)»)
         if not self.api_key and not self.via_argos:
             raise AIError("Falta la clau de l'API de Gemini. Creeu-ne una a https://aistudio.google.com/apikey "
-                          "i deseu-la a la pestanya Informes.")
+                          "i deseu-la a la pestanya Quant a / Crèdits.")
 
     def check(self):
         """Comprova la clau amb una consulta mínima. Retorna el model que respon."""

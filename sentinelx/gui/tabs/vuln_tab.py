@@ -6,7 +6,7 @@ Combina dos mètodes complementaris:
   - Escaneig ACTIU: executa els scripts de vulnerabilitats de nmap (NSE,
     --script vuln) directament contra un objectiu, que confirmen la troballa
     interactuant amb el servei real (molta més fiabilitat, també més lent).
-Amb l'assistent d'IA configurat (pestanya Informes), les descripcions que arriben en anglès o
+Amb l'assistent d'IA configurat (pestanya Quant a), les descripcions que arriben en anglès o
 castellà es tradueixen al català i cada troballa es pot explicar en llenguatge senzill.
 """
 import threading
@@ -232,7 +232,7 @@ class VulnTab(ctk.CTkFrame):
             messagebox.showinfo("Explica amb IA", "Seleccioneu primer una troballa de la taula.")
             return
         if not is_configured():
-            messagebox.showinfo("Assistent d'IA", "Configureu la clau de Gemini a la pestanya Informes "
+            messagebox.showinfo("Assistent d'IA", "Configureu la clau de Gemini a la pestanya Quant a "
                                 "(apartat «Assistent d'IA») per fer servir les explicacions.")
             return
         ip, service_label, vuln = ref

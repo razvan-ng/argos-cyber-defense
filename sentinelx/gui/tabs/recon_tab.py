@@ -5,7 +5,7 @@ Flux de treball:
   2. Consulta d'host: IP, noms de domini, ports oberts i servei de cada port (banner grabbing).
   3. Cerca de serveis: equips d'Internet que tenen un producte o servei concret.
   4. «Afegeix a l'auditoria» passa l'equip consultat a la sessió, perquè les pestanyes de
-     Vulnerabilitats, Informes i Expedients el tractin com la resta de resultats.
+     Vulnerabilitats i Expedients el tractin com la resta de resultats.
 Cap consulta envia paquets a l'objectiu: les dades són les que Shodan ja té indexades.
 """
 import threading

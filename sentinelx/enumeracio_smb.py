@@ -3,7 +3,7 @@
 
 Fa servir el mòdul core/enum4linux.py, el mateix que la pestanya Enumeració SMB de l'aplicació.
 Cada enumeració es desa en una sessió de SentinelX (enumeracions_smb.json, a la carpeta de
-configuració), que es pot obrir a la pestanya Informes amb «Carregar Sessió». Amb l'opció 3 es
+configuració). Amb l'opció 3 es
 pot exportar l'últim resultat en JSON.
 
 Ús (des de la carpeta de SentinelX):
