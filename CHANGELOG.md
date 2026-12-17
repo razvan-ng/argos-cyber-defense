@@ -22,6 +22,8 @@ Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coi
   ssh-audit, enum4linux, anàlisi de CVE, escaneig NSE i traducció) i l'atura.
 - **Equip de treball**: doble clic en un equip d'Auditoria de Xarxa, amb confirmació, i la IP passa a Xarxa,
   SSH, SMB i a l'escaneig NSE. La capçalera mostra l'equip actual i es pot canviar amb un altre doble clic.
+- Avís en tancar si hi ha canvis sense sincronitzar amb el portal (Sincronitza i tanca, Tanca igualment o
+  Cancel·la).
 
 ### Millorat
 - **Taules sense text desbordat**: el text que no cap acaba en «…» i el text sencer surt a sota en seleccionar
