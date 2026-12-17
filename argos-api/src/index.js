@@ -61,16 +61,6 @@ async function gemini(request, env) {
   const generationConfig = { ...(body.generationConfig || {}) };
   generationConfig.maxOutputTokens = Math.min(Number(generationConfig.maxOutputTokens) || MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS);
 
-  // Traduccions de SentinelX: primer la IA de Cloudflare (quota gratuïta, sense saturació); Gemini si falla
-  // shortcut: es reconeixen pel text del prompt de core/ai_assistant.py; si canvia, tornen a anar primer a Gemini
-  const prompt = (body.contents[0]?.parts || []).map((part) => part.text || "").join("");
-  const expected = prompt.startsWith("Tradueix al català") ? Number(prompt.match(/exactament (\d+) textos/)?.[1]) : 0;
-  if (expected && env.AI) {
-    const cloudflare = await workersAI(env, body, generationConfig, [WORKERS_AI_MODELS[1]]);
-    if (cloudflare && (await translationCount(cloudflare.clone())) === expected) return cloudflare;
-    console.log("Traducció: Cloudflare no ha retornat el nombre de textos esperat, es prova Gemini");
-  }
-
   let lastError = null;
   if (env.GEMINI_API_KEY) {
     // Sempre el mateix ordre, també per a les versions antigues de SentinelX que demanen flash
@@ -102,7 +92,7 @@ async function gemini(request, env) {
       if (![429, 500, 503].includes(upstream.status)) break; // clau sense permís, petició errònia...: no es reintenta
     }
   }
-  if (env.AI && !expected) {
+  if (env.AI) {
     const cloudflare = await workersAI(env, body, generationConfig);
     if (cloudflare) return cloudflare;
   }
@@ -110,7 +100,7 @@ async function gemini(request, env) {
   return argosError(503, "Cap servei d'IA no està disponible ara mateix. Torneu-ho a provar d'aquí a una estona.");
 }
 
-async function workersAI(env, body, generationConfig, models = WORKERS_AI_MODELS) {
+async function workersAI(env, body, generationConfig) {
   // Converteix la petició de format Gemini a missatges de xat i la resposta, de nou, a format Gemini
   const textOf = (parts) => (parts || []).map((part) => part.text || "").join("\n");
   const messages = [];
@@ -119,7 +109,7 @@ async function workersAI(env, body, generationConfig, models = WORKERS_AI_MODELS
   for (const item of body.contents) {
     messages.push({ role: item.role === "model" ? "assistant" : "user", content: textOf(item.parts) });
   }
-  for (const model of models) {
+  for (const model of WORKERS_AI_MODELS) {
     try {
       const result = await env.AI.run(model, {
         messages,
@@ -137,17 +127,6 @@ async function workersAI(env, body, generationConfig, models = WORKERS_AI_MODELS
     }
   }
   return null;
-}
-
-async function translationCount(response) {
-  try {
-    const data = await response.json();
-    const text = data.candidates[0].content.parts[0].text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-    const items = JSON.parse(text).traduccions;
-    return Array.isArray(items) ? items.length : -1;
-  } catch {
-    return -1;
-  }
 }
 
 function withProvider(text, provider) {
