@@ -590,8 +590,10 @@ Integració de Lluc Sarrà Masdeu. La pestanya **Telegram** envia el resum de ca
 xarxa, ssh-audit, enum4linux i anàlisi de CVE) a Telegram, i el bot respon ordres com `/estat`, `/resum`,
 `/troballes`, `/equips` o `/informe` (PDF).
 
-- **Configuració**: creeu el bot amb @BotFather i enganxeu el token. Es desa al clauer del sistema
-  (GNOME Keyring); si no n'hi ha, a `~/.config/sentinelx/telegram.json` amb permisos `600`.
+- **Sense configurar res**: si no hi ha token, els avisos s'envien amb el bot d'Argos a través de l'API
+  d'Argos, als xats definits als secrets `TELEGRAM_TOKEN` i `TELEGRAM_CHATS` del Worker.
+- **Token propi** (opcional; cal per al mode d'ordres): creeu el bot amb @BotFather i enganxeu el token. Es desa
+  al clauer del sistema (GNOME Keyring); si no n'hi ha, a `~/.config/sentinelx/telegram.json` amb permisos `600`.
 - **Xats autoritzats**: cada treballador obre el bot i prem *Start*; després, **Detecta xats** els
   mostra i demana confirmació per a cadascun. Els avisos s'envien a tots els xats de la llista, i el bot
   no envia ni respon res a cap altre xat (respon «Bot privat») encara que algú el trobi a Telegram.

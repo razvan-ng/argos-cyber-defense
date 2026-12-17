@@ -34,13 +34,14 @@ def available():
     return bool(api_url())
 
 
-def post(path, payload, timeout=TIMEOUT):
+def post(path, payload, timeout=TIMEOUT, files=None):
     """Fa una petició a l'API d'Argos i retorna el JSON. Els errors es llancen com a ArgosAPIError."""
     url = api_url()
     if not url:
         raise ArgosAPIError("L'API d'Argos no està configurada.", own=True)
     try:
-        response = requests.post(f"{url}{path}", json=payload, timeout=timeout,
+        body = {"data": payload, "files": files} if files else {"json": payload}
+        response = requests.post(f"{url}{path}", **body, timeout=timeout,
                                  headers={"X-Argos-Client": "sentinelx", "User-Agent": "SentinelX"})
     except requests.exceptions.RequestException as exc:
         raise ArgosAPIError(f"No s'ha pogut connectar amb l'API d'Argos. Comproveu la connexió a Internet ({exc}).",

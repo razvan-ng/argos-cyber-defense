@@ -19,7 +19,7 @@ from gui.widgets.log_console import LogConsole
 TOKEN_RE = re.compile(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$")
 SEVERITIES = ["Informativa", "Baixa", "Mitjana", "Alta", "Crítica"]
 SOURCE_LABELS = {"clauer": "clauer del sistema (xifrat)", "fitxer": "fitxer privat (permisos 600)",
-                 "entorn": "variable d'entorn", "": "no configurat"}
+                 "entorn": "variable d'entorn", "": "sense token: s'envia amb el bot d'Argos als treballadors"}
 
 
 def _html_to_preview(text):
@@ -53,7 +53,7 @@ class TelegramTab(ctk.CTkFrame):
         ctk.CTkLabel(left, text="Configuració del bot", font=("Segoe UI", 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(anchor="w", padx=12, pady=(10, 2))
 
-        ctk.CTkLabel(left, text="Token del bot (API Key):").pack(anchor="w", padx=12, pady=(10, 2))
+        ctk.CTkLabel(left, text="Token del bot (opcional; sense token s'envia per l'API d'Argos):").pack(anchor="w", padx=12, pady=(10, 2))
         row = ctk.CTkFrame(left, fg_color="transparent")
         row.pack(fill="x", padx=12)
         self.token_entry = ctk.CTkEntry(row, show="•", placeholder_text="123456789:AAH...")
@@ -202,7 +202,7 @@ class TelegramTab(ctk.CTkFrame):
         cfg.save_settings(settings)
         self._save_options()
         self.token_status.configure(text=f"Emmagatzematge: {SOURCE_LABELS.get(where, 'no configurat')}")
-        self.log.log(f"Configuració desada (token a: {SOURCE_LABELS.get(where, '—')}; xat {chat or '—'}).")
+        self.log.log(f"Configuració desada (token a: {SOURCE_LABELS.get(where)}; xat {chat or '—'}).")
         self._set_status("Configuració desada de forma segura.")
 
     def _save_options(self):
@@ -244,6 +244,8 @@ class TelegramTab(ctk.CTkFrame):
         def done(ok, res):
             if ok:
                 text = f"✔ Connectat amb el bot «{res.get('first_name')}» (@{res.get('username')}, id {res.get('id')})."
+                if "xats" in res:
+                    text += f" Avisos a {res['xats']} xat(s) de l'equip."
                 self.bot_label.configure(text=text, text_color=COLOR_SUCCESS)
             else:
                 self.bot_label.configure(text=f"✖ {res}", text_color=COLOR_DANGER)

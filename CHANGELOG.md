@@ -9,6 +9,13 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.12.1] - 2026-12
+
+### Millorat
+- **Telegram sense token**: si no s'hi posa cap token, els avisos s'envien amb el bot d'Argos a través de l'API
+  d'Argos, que té el token i els xats dels treballadors com a secrets. Ningú no ha de configurar res a cada
+  ordinador. El mode d'ordres continua necessitant el token en un ordinador.
+
 ## [2.12.0] - 2026-12
 
 ### Afegit

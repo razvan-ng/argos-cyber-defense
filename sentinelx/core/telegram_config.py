@@ -145,5 +145,6 @@ def delete_token():
 
 
 def is_configured():
+    from core import argos_api
     token, _ = load_token()
-    return bool(token and load_settings().get("chat_id"))
+    return bool(token and load_settings().get("chat_id")) if token else argos_api.available()

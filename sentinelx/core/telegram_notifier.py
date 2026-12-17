@@ -66,6 +66,15 @@ def _call(token, method, data=None, files=None, timeout=REQUEST_TIMEOUT):
     raise TelegramError(last_error or "No s'ha pogut contactar amb Telegram.")
 
 
+def _via_api(payload, files=None):
+    """Sense token local: envia amb el bot de l'empresa a través de l'API d'Argos, que decideix els xats."""
+    from core import argos_api
+    try:
+        return argos_api.post("/v1/telegram", payload, timeout=90, files=files)
+    except argos_api.ArgosAPIError as exc:
+        raise TelegramError(str(exc)) from exc
+
+
 def _explain(code, desc):
     """Tradueix els errors habituals de l'API a missatges entenedors."""
     low = desc.lower()
@@ -115,6 +124,8 @@ def send_telegram_message(chat_id, message, token, parse_mode="HTML", silent=Fal
     diversos fragments (respectant els salts de línia). Retorna la llista
     d'identificadors dels missatges enviats.
     """
+    if not token:
+        return [_via_api({"accio": "missatge", "text": chunk, "silent": bool(silent)}) for chunk in split_message(message)]
     return _to_each(chat_id, lambda one: _send_one(one, message, token, parse_mode, silent, disable_preview))
 
 
@@ -136,6 +147,10 @@ def _send_one(chat_id, message, token, parse_mode, silent, disable_preview):
 
 def send_telegram_document(chat_id, file_path, token, caption="", silent=False):
     """Envia un fitxer (p. ex. l'informe PDF complet) a cada xat autoritzat mitjançant /sendDocument."""
+    if not token:
+        with open(file_path, "rb") as fh:
+            return _via_api({"caption": caption[:1024], "silent": "true" if silent else "false"},
+                            files={"document": fh})
     def send(one):
         with open(file_path, "rb") as fh:
             data = {"chat_id": one, "caption": caption[:1024], "parse_mode": "HTML",
@@ -146,6 +161,8 @@ def send_telegram_document(chat_id, file_path, token, caption="", silent=False):
 
 def get_bot_info(token):
     """Valida el token amb /getMe i retorna les dades del bot (nom, @usuari, id)."""
+    if not token:
+        return _via_api({"accio": "bot"})
     return _call(token, "getMe")
 
 

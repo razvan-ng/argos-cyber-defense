@@ -11,6 +11,9 @@
  *                     IA de Cloudflare (Workers AI, gratuïta amb quota diària). El camp «argos_proveidor»
  *                     de la resposta diu quina IA ha redactat el text.
  *   POST /v1/shodan   { accio: "host" | "search" | "count" | "info", ip, query, facets } -> resposta de Shodan
+ *   POST /v1/telegram { accio: "bot" | "missatge", text, silent } o multipart amb «document» (PDF) -> envia
+ *                     als xats de l'equip (secret TELEGRAM_CHATS, IDs separats per comes) amb el bot de
+ *                     TELEGRAM_TOKEN. Els xats els decideix l'API, no SentinelX.
  *
  * Protecció: només s'admeten les accions de SentinelX, la mida de les peticions és
  * limitada i cada ordinador té un màxim de consultes per minut. No es desa cap dada de les peticions.
@@ -32,7 +35,7 @@ export default {
     try {
       if (url.pathname === "/v1/estat" && request.method === "GET") {
         return json(200, { ok: true, versio: 2, gemini: Boolean(env.GEMINI_API_KEY), ia_cloudflare: Boolean(env.AI),
-                           shodan: Boolean(env.SHODAN_API_KEY) });
+                           shodan: Boolean(env.SHODAN_API_KEY), telegram: Boolean(env.TELEGRAM_TOKEN && env.TELEGRAM_CHATS) });
       }
       if (request.headers.get("X-Argos-Client") !== "sentinelx") {
         return argosError(403, "Aquesta API només la pot fer servir SentinelX.");
@@ -40,6 +43,7 @@ export default {
       if (request.method !== "POST") return argosError(405, "Mètode no permès.");
       if (url.pathname === "/v1/gemini") return await gemini(request, env);
       if (url.pathname === "/v1/shodan") return await shodan(request, env);
+      if (url.pathname === "/v1/telegram") return await telegram(request, env);
       return argosError(404, "Aquesta ruta no existeix.");
     } catch (error) {
       return argosError(500, "Error intern de l'API d'Argos. Torneu-ho a provar d'aquí a una estona.");
@@ -157,6 +161,56 @@ async function shodan(request, env) {
   }
   const upstream = await fetch(`${SHODAN_URL}${path}?${params}`, { headers: { "User-Agent": "argos-api" } });
   return passThrough(upstream);
+}
+
+const TELEGRAM_MAX_DOC = 20_000_000;
+
+async function telegram(request, env) {
+  const chats = String(env.TELEGRAM_CHATS || "").split(/[,;]/).map((c) => c.trim()).filter(Boolean);
+  if (!env.TELEGRAM_TOKEN || !chats.length) return argosError(503, "L'API d'Argos encara no té configurat Telegram.");
+  if (!(await allowed(env.LIMIT_TELEGRAM, request))) {
+    return argosError(429, "L'API d'Argos limita els enviaments a Telegram a 20 per minut i ordinador. Espereu un minut.");
+  }
+  const call = (method, body) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, { method: "POST", body })
+    .then((r) => r.json()).catch(() => ({ ok: false, description: "sense resposta" }));
+  const isForm = (request.headers.get("Content-Type") || "").startsWith("multipart/form-data");
+  const body = isForm ? null : await readJson(request);
+  let send;
+  if (isForm) {
+    const form = await request.formData();
+    const file = form.get("document");
+    if (!file || typeof file === "string" || file.size > TELEGRAM_MAX_DOC) return argosError(400, "Document no vàlid o massa gran (màxim 20 MB).");
+    send = (chat) => {
+      const out = new FormData();
+      out.set("chat_id", chat);
+      out.set("document", file, file.name || "informe.pdf");
+      out.set("caption", String(form.get("caption") || "").slice(0, 1024));
+      out.set("parse_mode", "HTML");
+      out.set("disable_notification", form.get("silent") === "true" ? "true" : "false");
+      return call("sendDocument", out);
+    };
+  } else if (body && body.accio === "bot") {
+    const info = await call("getMe");
+    if (!info.ok) return argosError(502, "El token de Telegram de l'API d'Argos no és vàlid.");
+    return json(200, { ...info.result, xats: chats.length });
+  } else if (body && body.accio === "missatge") {
+    const text = String(body.text || "").slice(0, 4096);
+    if (!text) return argosError(400, "Falta el missatge.");
+    send = (chat) => {
+      const out = new FormData();
+      for (const [k, v] of Object.entries({ chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: "true",
+                                             disable_notification: body.silent ? "true" : "false" })) out.set(k, v);
+      return call("sendMessage", out);
+    };
+  } else {
+    return argosError(400, "Acció de Telegram no permesa.");
+  }
+  const results = await Promise.all(chats.map(send));
+  const failed = results.filter((r) => !r.ok).map((r) => r.description || "error");
+  if (failed.length) {
+    return argosError(502, `No s'ha pogut enviar a ${failed.length} de ${chats.length} xat(s): ${failed.join(" | ")}`);
+  }
+  return json(200, { ok: true, xats: chats.length });
 }
 
 async function allowed(limiter, request) {
