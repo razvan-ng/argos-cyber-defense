@@ -26,6 +26,8 @@ SOURCE_LABELS = {"clauer": "clauer del sistema (xifrat)", "fitxer": "fitxer priv
 def _html_to_preview(text):
     """Converteix l'HTML de Telegram a text pla per a la vista prèvia."""
     text = re.sub(r"</?(b|i|code|u|s|pre)>", "", text)
+    # Tk 9 (paquet .deb) no dibuixa els emojis en color i s'hi menja la línia sencera: es treuen de la vista prèvia
+    text = re.sub(r"[\U00010000-\U0010FFFF]️?\s?", "", text)
     return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&quot;", '"').replace("&#x27;", "'")
 
 

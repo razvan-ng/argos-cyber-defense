@@ -9,6 +9,12 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.12.3] - 2026-12
+
+### Corregit
+- La vista prèvia del missatge de Telegram ja no perd línies al paquet .deb (Tk 9 no dibuixa els emojis en
+  color): s'hi mostra sense icones. El missatge que arriba a Telegram no canvia.
+
 ## [2.12.2] - 2026-12
 
 ### Canviat
