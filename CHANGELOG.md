@@ -12,8 +12,7 @@ Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coi
 ## [2.12.4] - 2026-12
 
 ### Millorat
-- «Prova la connexió» (pestanya Telegram) mostra a qui arriben els avisos (p. ex. «Avisos a 3 xat(s) de l'equip:
-  razvan, Hamed, Lluc»).
+- «Prova la connexió» (pestanya Telegram) mostra a qui arriben els avisos.
 
 ## [2.12.3] - 2026-12
 
