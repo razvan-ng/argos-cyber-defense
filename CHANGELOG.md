@@ -9,6 +9,16 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.12.5] - 2026-12
+
+### Canviat
+- Missatges de confirmació més curts, sense frases explicatives.
+
+### Corregit
+- Amb una clau pròpia de Gemini saturada o sense quota, la IA es fa a través de l'API d'Argos (amb la IA de
+  Cloudflare de reserva) en lloc de fallar.
+- El registre de Vulnerabilitats i CVE ja no queda aixafat en finestres baixes.
+
 ## [2.12.4] - 2026-12
 
 ### Millorat

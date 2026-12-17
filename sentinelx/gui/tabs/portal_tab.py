@@ -416,9 +416,7 @@ class PortalTab(ctk.CTkFrame):
         if self.app_state.has_results():
             answer = messagebox.askyesnocancel(
                 "Resultats a la sessió actual",
-                "Hi ha resultats d'escaneig a la sessió actual.\n\n"
-                "Sí: associa'ls a aquest expedient.\n"
-                "No: comença una auditoria nova (es descarten els resultats actuals).",
+                "Hi ha resultats a la sessió actual.\n\nSí: associa'ls a aquest expedient.\nNo: descarta'ls i comença de nou.",
                 parent=self,
             )
             if answer is None:
@@ -437,8 +435,7 @@ class PortalTab(ctk.CTkFrame):
     def _close_expedient(self):
         code = (self.app_state.active_expedient or {}).get("codi", "")
         if not messagebox.askyesno("Desconnecta't de l'expedient",
-                                   f"Deixareu de treballar sobre l'expedient {code}. Els resultats de la sessió es conserven. "
-                                   "Voleu continuar?", parent=self):
+                                   f"Voleu desconnectar-vos de l'expedient {code}?", parent=self):
             return
         self.app_state.close_expedient()
         self._log(f"Desconnectat de l'expedient {code}.")
@@ -471,8 +468,7 @@ class PortalTab(ctk.CTkFrame):
             return
         if publish and not messagebox.askyesno(
             "Publica per al client",
-            f"Es publicarà l'auditoria a l'expedient {expedient.get('codi')} i el client la podrà consultar "
-            "a l'Àrea de clients. Recordeu revisar-ne abans les troballes. Voleu continuar?",
+            f"Voleu publicar l'auditoria a l'expedient {expedient.get('codi')}? El client la podrà veure.",
             parent=self,
         ):
             return
@@ -550,8 +546,7 @@ class PortalTab(ctk.CTkFrame):
             self._sync_status("Exportat", COLOR_SUCCESS)
             messagebox.showinfo(
                 "Auditoria exportada",
-                f"S'ha desat el fitxer:\n{saved_path}\n\nPugeu-lo a la web: Administració → Informes → Puja una auditoria. "
-                "Quedarà vinculat a l'expedient automàticament.",
+                f"S'ha desat el fitxer:\n{saved_path}\n\nPugeu-lo a Administració → Informes → Puja una auditoria.",
                 parent=self,
             )
 

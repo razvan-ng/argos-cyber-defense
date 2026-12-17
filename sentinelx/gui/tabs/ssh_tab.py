@@ -137,8 +137,7 @@ class SshTab(ctk.CTkFrame):
             return
         if self.app_state.safe_mode and not messagebox.askyesno(
             "Confirmació requerida (Mode Segur)",
-            f"ssh-audit obrirà diverses connexions a {host}:{port} per analitzar-ne la configuració i la "
-            "limitació de connexions. Fes-ho només si tens autorització per auditar-lo. Vols continuar?",
+            f"Vols auditar {host}:{port} amb ssh-audit? Fes-ho només si tens autorització.",
         ):
             return
         self._set_running(True, f"Auditant {host}:{port} amb ssh-audit...")

@@ -91,6 +91,11 @@ class VulnTab(ctk.CTkFrame):
         self.status_label = ctk.CTkLabel(self, text="Preparat.", anchor="w", justify="left", wraplength=1100)
         self.status_label.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
 
+        # El registre es reserva abans que la taula perquè no quedi aixafat en finestres baixes
+        self.log_console = LogConsole(self, height=140)
+        self.log_console.textbox.configure(height=110)
+        self.log_console.pack(side="bottom", fill="x", padx=12, pady=(6, 6))
+
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=12, pady=6)
 
@@ -111,8 +116,6 @@ class VulnTab(ctk.CTkFrame):
         for sev, color in SEVERITY_COLORS.items():
             self.tree.tag_configure(sev, foreground=color)
 
-        self.log_console = LogConsole(self, height=140)
-        self.log_console.pack(fill="both", expand=False, padx=12, pady=(6, 12))
 
     def _status(self, text, color=None):
         self.status_label.configure(text=text, text_color=color or COLOR_PRIMARY_DARK)
@@ -249,8 +252,7 @@ class VulnTab(ctk.CTkFrame):
             messagebox.showinfo("Explica amb IA", "Seleccioneu primer una troballa de la taula.")
             return
         if not is_configured():
-            messagebox.showinfo("Assistent d'IA", "Configureu la clau de Gemini a la pestanya Quant a "
-                                "(apartat «Assistent d'IA») per fer servir les explicacions.")
+            messagebox.showinfo("Assistent d'IA", "Configureu la clau de Gemini a Quant a / Crèdits.")
             return
         ip, service_label, vuln = ref
         key = (ip, service_label, vuln.cve_id, vuln.description[:80])
@@ -306,9 +308,7 @@ class VulnTab(ctk.CTkFrame):
 
         if self.app_state.safe_mode and not messagebox.askyesno(
             "Confirmació requerida (Mode Segur)",
-            f"L'escaneig actiu amb scripts NSE interactua directament amb els serveis de {target} "
-            "i pot trigar diversos minuts. Amb el Mode Segur activat (pestanya Tauler) cal confirmar-ho "
-            "explícitament. Vols continuar?",
+            f"Vols fer l'escaneig actiu NSE sobre {target}? Pot trigar uns minuts.",
         ):
             return
 

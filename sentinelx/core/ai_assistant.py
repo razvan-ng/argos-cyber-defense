@@ -315,15 +315,8 @@ class AIAssistant:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
         }
-        if self.via_argos:
-            try:
-                data = argos_api.post("/v1/gemini", {"model": self.model, **body})
-            except argos_api.ArgosAPIError as exc:
-                if not exc.own and ("free tier is not available" in str(exc) or "billing" in str(exc).lower()):
-                    raise AIError("L'API d'Argos no pot fer servir Gemini: cal activar la facturació al projecte de "
-                                  "Google de la clau de l'empresa.") from exc
-                raise (AIError(str(exc)) if exc.own else _http_error(exc.status, str(exc))) from exc
-        else:
+        data = None
+        if not self.via_argos:
             for model in dict.fromkeys([self.model, FALLBACK_MODEL]):
                 try:
                     response = requests.post(API_URL.format(model=model), json=body, timeout=TIMEOUT,
@@ -332,17 +325,27 @@ class AIAssistant:
                     raise AIError(f"No s'ha pogut connectar amb Gemini. Comproveu la connexió a Internet ({exc}).") from exc
                 if response.status_code not in (429, 500, 503):
                     break  # resposta correcta o error que no s'arregla canviant de model
-            if not response.ok:
+            if response.ok:
+                try:
+                    data = response.json()
+                except ValueError as exc:
+                    raise AIError("Gemini ha retornat una resposta inesperada.") from exc
+                data.setdefault("argos_proveidor", f"Google Gemini ({model})")
+            elif response.status_code not in (429, 500, 503) or not argos_api.available():
                 try:
                     detail = response.json().get("error", {}).get("message", "")
                 except ValueError:
                     detail = ""
                 raise _http_error(response.status_code, detail)
+            # si no: la clau pròpia està saturada o sense quota i es prova l'API d'Argos (amb la IA de Cloudflare)
+        if data is None:
             try:
-                data = response.json()
-            except ValueError as exc:
-                raise AIError("Gemini ha retornat una resposta inesperada.") from exc
-            data.setdefault("argos_proveidor", f"Google Gemini ({model})")
+                data = argos_api.post("/v1/gemini", {"model": self.model, **body})
+            except argos_api.ArgosAPIError as exc:
+                if not exc.own and ("free tier is not available" in str(exc) or "billing" in str(exc).lower()):
+                    raise AIError("L'API d'Argos no pot fer servir Gemini: cal activar la facturació al projecte de "
+                                  "Google de la clau de l'empresa.") from exc
+                raise (AIError(str(exc)) if exc.own else _http_error(exc.status, str(exc))) from exc
         self.provider = data.get("argos_proveidor") or "Google Gemini"
         try:
             candidate = data["candidates"][0]

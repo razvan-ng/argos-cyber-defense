@@ -223,8 +223,7 @@ class SmbTab(ctk.CTkFrame):
         scope = f"els equips amb SMB del rang {target}" if is_range(target) else target
         if self.app_state.safe_mode and not messagebox.askyesno(
             "Confirmació requerida (Mode Segur)",
-            f"enum4linux farà moltes consultes SMB i RPC a {scope} per obtenir-ne usuaris, grups i recursos "
-            "compartits. Fes-ho només si tens autorització per auditar-los. Vols continuar?",
+            f"Vols enumerar {scope} amb enum4linux? Fes-ho només si tens autorització.",
         ):
             return
         self._clear_output()

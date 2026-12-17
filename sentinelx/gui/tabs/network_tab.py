@@ -206,9 +206,7 @@ class NetworkTab(ctk.CTkFrame):
                 motius.append("fer un escaneig UDP")
             if not messagebox.askyesno(
                 "Confirmació requerida (Mode Segur)",
-                f"Estàs a punt de {' i '.join(motius)} sobre {target}, una operació més lenta i intrusiva. "
-                "Fes-ho només si tens autorització per auditar-lo. Amb el Mode Segur activat (pestanya Tauler) "
-                "cal confirmar-ho explícitament. Vols continuar?",
+                f"Vols {' i '.join(motius)} sobre {target}? És més lent i intrusiu. Fes-ho només si tens autorització.",
             ):
                 return
 

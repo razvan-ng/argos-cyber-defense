@@ -207,8 +207,7 @@ class SentinelXApp(ctk.CTk):
             messagebox.showinfo("Equip de treball", f"Ja esteu treballant sobre {ip}.", parent=self)
             return
         question = f"Ara treballeu sobre {current}. Voleu canviar a {ip}?" if current else f"Voleu treballar sobre {ip}?"
-        if not messagebox.askyesno("Equip de treball", question + "\n\nEs farà servir a Auditoria de Xarxa, Auditoria SSH, "
-                                   "Enumeració SMB i a l'escaneig NSE de Vulnerabilitats.", parent=self):
+        if not messagebox.askyesno("Equip de treball", question, parent=self):
             return
         self.app_state.work_ip = ip
         for entry in (self.network_tab.target_entry, self.ssh_tab.host_entry, self.smb_tab.target_entry,
@@ -225,8 +224,7 @@ class SentinelXApp(ctk.CTk):
             return self.destroy()
         answer = messagebox.askyesnocancel(
             "Canvis sense sincronitzar",
-            "L'auditoria té canvis que no s'han sincronitzat amb el portal: els informes PDF no hi són.\n\n"
-            "Sí: sincronitza i tanca | No: tanca igualment | Cancel·la: torna al programa",
+            "L'auditoria té canvis sense sincronitzar amb el portal.\n\nSí: sincronitza i tanca | No: tanca igualment | Cancel·la: torna al programa",
             parent=self,
         )
         if answer is None:
