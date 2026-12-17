@@ -94,19 +94,27 @@ class NetworkTab(ctk.CTkFrame):
         tree_frame = ctk.CTkFrame(body)
         tree_frame.grid(row=0, column=0, sticky="nsew")
         hint = ctk.CTkLabel(
-            tree_frame, text="Consell: fes doble clic sobre un equip per copiar la seva IP al camp d'objectiu.",
+            tree_frame, text="Consell: fes doble clic sobre un equip per copiar la seva IP al camp d'objectiu. "
+                             "La fletxa amaga o mostra els seus ports.",
             text_color="#5B6472", anchor="w",
         )
         hint.pack(side="bottom", fill="x", padx=8, pady=(0, 4))
 
-        columns = ("ip", "hostname", "mac", "os", "services", "vulns")
-        self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=8)
-        headings = {"ip": "IP", "hostname": "Nom d'Host", "mac": "MAC", "os": "Sistema Operatiu",
-                    "services": "Serveis Oberts", "vulns": "Vulnerab."}
-        widths = {"ip": 120, "hostname": 140, "mac": 130, "os": 140, "services": 420, "vulns": 80}
+        # Cada equip és una fila i, a sota, una fila per port obert (com a les pestanyes SSH i SMB)
+        columns = ("hostname", "mac", "os", "services", "vulns")
+        self.tree = ttk.Treeview(tree_frame, columns=columns, show="tree headings", height=8)
+        self.tree.heading("#0", text="IP / Port")
+        self.tree.column("#0", width=170, stretch=False)
+        headings = {"hostname": "Nom d'Host", "mac": "MAC", "os": "Sistema Operatiu",
+                    "services": "Servei i versió", "vulns": "Vulnerabilitats"}
+        widths = {"hostname": 140, "mac": 150, "os": 150, "services": 360, "vulns": 120}
         for col in columns:
             self.tree.heading(col, text=headings[col])
             self.tree.column(col, width=widths[col], stretch=col == "services")
+        self.tree.tag_configure("equip", font=("Segoe UI", 10, "bold"))
+        scroll = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y", pady=4)
         self.tree.pack(fill="both", expand=True, padx=4, pady=4)
         self.tree.bind("<Double-1>", self._on_row_double_click)
 
@@ -138,10 +146,9 @@ class NetworkTab(ctk.CTkFrame):
         selection = self.tree.selection()
         if not selection:
             return
-        values = self.tree.item(selection[0], "values")
-        if values:
-            self.target_entry.delete(0, "end")
-            self.target_entry.insert(0, values[0])
+        item = self.tree.parent(selection[0]) or selection[0]  # en una fila de port, l'IP és la de l'equip
+        self.target_entry.delete(0, "end")
+        self.target_entry.insert(0, self.tree.item(item, "text"))
 
     def _set_status(self, text, color=None):
         self.status_label.configure(text=text, text_color=color or COLOR_PRIMARY_DARK)
@@ -283,14 +290,17 @@ class NetworkTab(ctk.CTkFrame):
         for row in self.tree.get_children():
             self.tree.delete(row)
         for host in self.app_state.session.hosts:
-            services_str = ", ".join(
-                f"{s.port}/{s.protocol} {s.service_name}" + (f" ({s.product} {s.version})".replace(" )", ")")
-                                                             if s.product else "")
-                for s in host.services
-            ) or "-"
+            count = len(host.services)
             vulns = sum(len(s.vulnerabilities) for s in host.services)
-            self.tree.insert(
-                "", "end",
-                values=(host.ip, host.hostname or "-", host.mac or "-", host.os_guess or "Desconegut", services_str,
+            row = self.tree.insert(
+                "", "end", text=host.ip, open=True, tags=("equip",),
+                values=(host.hostname or "-", host.mac or "-", host.os_guess or "Desconegut",
+                        f"{count} port{'s' if count != 1 else ''} obert{'s' if count != 1 else ''}" if count else "-",
                         vulns or "-"),
             )
+            for s in host.services:
+                version = f"{s.product} {s.version}".strip()
+                self.tree.insert(row, "end", text=f"{s.port}/{s.protocol}", values=(
+                    "", "", "", f"{s.service_name}" + (f" ({version})" if version else ""),
+                    len(s.vulnerabilities) or "",
+                ))

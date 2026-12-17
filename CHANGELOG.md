@@ -9,6 +9,13 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.10.1] - 2026-12
+
+### Millorat
+- **Auditoria de Xarxa**: cada port obert té la seva fila sota l'equip (port, servei, programa i versió, i
+  vulnerabilitats de cada port), en lloc d'anar tots en una sola cel·la que quedava tallada. La taula té barra
+  de desplaçament i la fletxa del costat de la IP amaga o mostra els ports.
+
 ## [2.10.0] - 2026-12
 
 ### Afegit
