@@ -9,6 +9,18 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.12.2] - 2026-12
+
+### Canviat
+- **Rodeta de configuració**: la clau pròpia de Shodan (Reconeixement passiu) i el token i els xats del bot de
+  Telegram, que són opcionals, s'obren en una finestra emergent amb la rodeta ⚙.
+- **Expedient de treball**: la capçalera mostra «Treballant a l'expedient …» (clic per anar a Expedients) i
+  l'expedient actiu surt a dalt de la pestanya Expedients, amb el botó «Desconnecta't de l'expedient». En obrir
+  un altre expedient, demana confirmació per canviar-hi.
+
+### Corregit
+- La roda del ratolí no desplaçava els panells al paquet .deb (Tk 9 a Linux).
+
 ## [2.12.1] - 2026-12
 
 ### Millorat

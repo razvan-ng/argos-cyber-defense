@@ -139,3 +139,22 @@ def load_logo(relative_path, size):
         return ctk.CTkImage(light_image=Image.open(resource_path(relative_path)), size=size)
     except (ImportError, OSError):
         return None
+
+
+def fix_mouse_wheel(root):
+    """Tk 9 (el del paquet .deb) envia la roda del ratolí com a <MouseWheel> a Linux, però
+    CustomTkinter només hi escolta <Button-4>/<Button-5>: sense això els panells no es desplacen."""
+    if not sys.platform.startswith("linux") or tkinter.TkVersion < 9:
+        return
+
+    def wheel(event):
+        widget = event.widget
+        if isinstance(widget, (ttk.Treeview, tkinter.Text, tkinter.Listbox)) and widget.yview() != (0.0, 1.0):
+            return  # la taula o el text es desplacen sols
+        fake = type("Wheel", (), {"widget": widget, "num": 4 if event.delta > 0 else 5})()
+        while widget is not None:
+            if isinstance(widget, ctk.CTkScrollableFrame):
+                return widget._mouse_wheel_all(fake)
+            widget = getattr(widget, "master", None)
+
+    root.bind_all("<MouseWheel>", wheel, add=True)

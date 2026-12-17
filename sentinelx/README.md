@@ -396,7 +396,7 @@ Amb l'API d'Argos configurada (`api_url` a `data/branding.json`) **no cal cap cl
 es fan amb la clau de l'empresa a través del servidor d'Argos. Per fer servir una clau pròpia:
 
 1. Creeu un compte a [account.shodan.io](https://account.shodan.io) i copieu-hi la clau de l'API.
-2. Pestanya **Reconeixement passiu** → enganxeu la clau i premeu **Desa la clau**. Es desa a
+2. Pestanya **Reconeixement passiu** → rodeta ⚙ → enganxeu la clau i premeu **Desa la clau**. Es desa a
    `~/.config/sentinelx/shodan.json` (Linux) o `%APPDATA%\SentinelX\shodan.json` (Windows), amb
    permisos `600`. També es pot fer servir la variable d'entorn `SHODAN_API_KEY`, que té prioritat.
 3. **Comprova el pla** mostra el pla de la clau i els crèdits de consulta.
@@ -592,7 +592,7 @@ xarxa, ssh-audit, enum4linux i anàlisi de CVE) a Telegram, i el bot respon ordr
 
 - **Sense configurar res**: si no hi ha token, els avisos s'envien amb el bot d'Argos a través de l'API
   d'Argos, als xats definits als secrets `TELEGRAM_TOKEN` i `TELEGRAM_CHATS` del Worker.
-- **Token propi** (opcional; cal per al mode d'ordres): creeu el bot amb @BotFather i enganxeu el token. Es desa
+- **Token propi** (opcional; cal per al mode d'ordres): a la rodeta ⚙ de la pestanya Telegram, enganxeu el token del bot creat amb @BotFather. Es desa
   al clauer del sistema (GNOME Keyring); si no n'hi ha, a `~/.config/sentinelx/telegram.json` amb permisos `600`.
 - **Xats autoritzats**: cada treballador obre el bot i prem *Start*; després, **Detecta xats** els
   mostra i demana confirmació per a cadascun. Els avisos s'envien a tots els xats de la llista, i el bot

@@ -126,7 +126,7 @@ class PortalTab(ctk.CTkFrame):
 
         # 3. Expedient actiu
         active = ctk.CTkFrame(body, border_width=2, border_color=COLOR_ACCENT)
-        active.pack(fill="x", padx=12, pady=(0, 10))
+        active.pack(fill="x", padx=12, pady=(8, 10), before=conn)  # a dalt: sobre quin expedient es treballa
         ctk.CTkLabel(active, text="Expedient actiu", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(anchor="w", padx=16, pady=(12, 2))
         self.active_title = ctk.CTkLabel(active, text="", font=(FONT_DISPLAY_FAMILY, 14, "bold"), anchor="w", justify="left")
@@ -151,7 +151,7 @@ class PortalTab(ctk.CTkFrame):
         self.publish_btn.grid(row=0, column=2, padx=8, pady=4)
         self.export_btn = ctk.CTkButton(actions, text="Exporta per al portal...", command=self._export_file)
         self.export_btn.grid(row=0, column=3, padx=8, pady=4)
-        self.close_btn = ctk.CTkButton(actions, text="Tanca l'expedient", command=self._close_expedient,
+        self.close_btn = ctk.CTkButton(actions, text="Desconnecta't de l'expedient", command=self._close_expedient,
                                        fg_color="transparent", border_width=1, border_color=COLOR_DANGER, text_color=COLOR_DANGER)
         self.close_btn.grid(row=0, column=4, padx=8, pady=4)
 
@@ -185,8 +185,8 @@ class PortalTab(ctk.CTkFrame):
     def _refresh_active(self):
         expedient = self.app_state.active_expedient
         if not expedient:
-            self.active_title.configure(text="Cap expedient obert", text_color=COLOR_TEXT_MUTED)
-            self.active_info.configure(text="Obriu un expedient del portal per desar-hi l'auditoria o fer-ne la reauditoria.")
+            self.active_title.configure(text="No esteu treballant sobre cap expedient", text_color=COLOR_TEXT_MUTED)
+            self.active_info.configure(text="Obriu-ne un de la llista per desar-hi l'auditoria o fer-ne la reauditoria.")
             for button in (self.compare_btn, self.save_btn, self.publish_btn, self.export_btn, self.close_btn):
                 button.configure(state="disabled")
             return
@@ -405,6 +405,13 @@ class PortalTab(ctk.CTkFrame):
         self._activate(info["expedient"], info["baseline"], info["baseline_title"], mode)
 
     def _activate(self, expedient, baseline, baseline_title, mode):
+        current = (self.app_state.active_expedient or {}).get("codi")
+        if current:
+            new = expedient.get("codi", "")
+            question = (f"Ja esteu treballant sobre l'expedient {new}. Voleu tornar-lo a obrir?" if current == new else
+                        f"Ara esteu treballant sobre l'expedient {current}. Voleu desconnectar-vos-en i treballar sobre {new}?")
+            if not messagebox.askyesno("Canvia d'expedient", question, parent=self):
+                return
         keep = False
         if self.app_state.has_results():
             answer = messagebox.askyesnocancel(
@@ -428,13 +435,13 @@ class PortalTab(ctk.CTkFrame):
             self.on_expedient_changed()
 
     def _close_expedient(self):
-        if not messagebox.askyesno("Tanca l'expedient",
-                                   "Es deixarà de treballar amb aquest expedient. Els resultats de la sessió es conserven. Voleu continuar?",
-                                   parent=self):
-            return
         code = (self.app_state.active_expedient or {}).get("codi", "")
+        if not messagebox.askyesno("Desconnecta't de l'expedient",
+                                   f"Deixareu de treballar sobre l'expedient {code}. Els resultats de la sessió es conserven. "
+                                   "Voleu continuar?", parent=self):
+            return
         self.app_state.close_expedient()
-        self._log(f"Expedient {code} tancat a SentinelX.")
+        self._log(f"Desconnectat de l'expedient {code}.")
         self.refresh()
         if self.on_expedient_changed:
             self.on_expedient_changed()

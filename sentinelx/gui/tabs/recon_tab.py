@@ -22,6 +22,7 @@ from gui.theme import (
     COLOR_SUCCESS, COLOR_TEXT_MUTED, FONT_DISPLAY_FAMILY,
 )
 from gui.widgets.table import Table
+from gui.widgets.settings_popup import SettingsPopup, gear_button
 from gui.widgets.log_console import LogConsole
 
 HOST_COLUMNS = [("port", "Port", 70), ("proto", "Protocol", 95), ("servei", "Servei", 110),
@@ -55,31 +56,29 @@ class ReconTab(ctk.CTkFrame):
                    "text_color": COLOR_PRIMARY_DARK}
         accent = {"fg_color": COLOR_ACCENT, "hover_color": COLOR_ACCENT_HOVER, "text_color": COLOR_PRIMARY_DARK}
 
-        # 1. Clau de l'API
-        key_card = ctk.CTkFrame(self, border_width=1, border_color=COLOR_BORDER)
-        key_card.pack(fill="x", padx=12, pady=(8, 8))
-        key_card.grid_columnconfigure(2, weight=1)
-        ctk.CTkLabel(key_card, text="Clau de l'API de Shodan", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
-                     text_color=COLOR_PRIMARY_DARK).grid(row=0, column=0, sticky="w", padx=(16, 12), pady=(10, 4))
-        self.key_entry = ctk.CTkEntry(key_card, width=300, show="•", placeholder_text="Enganxeu aquí la clau de l'API")
-        self.key_entry.grid(row=0, column=1, sticky="w", pady=(10, 4))
-        buttons = ctk.CTkFrame(key_card, fg_color="transparent")
-        buttons.grid(row=0, column=2, sticky="e", padx=(8, 16), pady=(10, 4))
+        # 1. Clau de l'API (opcional): a la finestra de la rodeta
+        self.popup = SettingsPopup(self, "Clau de l'API de Shodan (opcional)")
+        pop = self.popup.body
+        self.key_entry = ctk.CTkEntry(pop, width=420, show="•", placeholder_text="Enganxeu aquí la clau de l'API")
+        self.key_entry.pack(anchor="w", pady=(6, 4))
+        self.key_status = ctk.CTkLabel(pop, text="", anchor="w", justify="left", wraplength=420)
+        self.key_status.pack(anchor="w", pady=(0, 10))
+        buttons = ctk.CTkFrame(pop, fg_color="transparent")
+        buttons.pack(anchor="w")
         self.save_key_btn = ctk.CTkButton(buttons, text="Desa la clau", width=110, command=self._save_key)
         self.save_key_btn.pack(side="left")
         self.check_key_btn = ctk.CTkButton(buttons, text="Comprova el pla", width=130, command=self._check_key, **outline)
         self.check_key_btn.pack(side="left", padx=8)
         ctk.CTkButton(buttons, text="Esborra", width=80, command=self._delete_key, **outline).pack(side="left")
-        self.key_status = ctk.CTkLabel(key_card, text="", anchor="w", justify="left", wraplength=1050)
-        self.key_status.grid(row=1, column=0, columnspan=3, sticky="w", padx=16, pady=(0, 10))
 
         # 2. Consultes
         query_card = ctk.CTkFrame(self, border_width=1, border_color=COLOR_BORDER)
-        query_card.pack(fill="x", padx=12, pady=(0, 6))
+        query_card.pack(fill="x", padx=12, pady=(8, 6))
         head = ctk.CTkFrame(query_card, fg_color="transparent")
         head.grid(row=0, column=0, columnspan=5, sticky="ew", padx=16, pady=(10, 4))
         ctk.CTkLabel(head, text="Reconeixement passiu", font=(FONT_DISPLAY_FAMILY, 15, "bold"),
                      text_color=COLOR_PRIMARY_DARK).pack(side="left")
+        gear_button(query_card, self.popup.open).place(relx=1, x=-10, y=8, anchor="ne")
 
         ctk.CTkLabel(query_card, text="IP pública:").grid(row=1, column=0, sticky="w", padx=(16, 8), pady=4)
         self.ip_entry = ctk.CTkEntry(query_card, width=220, placeholder_text="ex. 45.33.32.156")
@@ -188,7 +187,8 @@ class ReconTab(ctk.CTkFrame):
     def _save_key(self):
         key = self.key_entry.get().strip()
         if not key:
-            messagebox.showwarning("Falta la clau", "Enganxeu la clau de l'API de Shodan al camp abans de desar-la.")
+            messagebox.showwarning("Falta la clau", "Enganxeu la clau de l'API de Shodan al camp abans de desar-la.",
+                                   parent=self.popup)
             return
         save_api_key(key)
         self.key_entry.delete(0, "end")
@@ -196,7 +196,8 @@ class ReconTab(ctk.CTkFrame):
         self._check_key()
 
     def _delete_key(self):
-        if messagebox.askyesno("Esborra la clau", "Voleu esborrar la clau de Shodan desada en aquest equip?"):
+        if messagebox.askyesno("Esborra la clau", "Voleu esborrar la clau de Shodan desada en aquest equip?",
+                               parent=self.popup):
             delete_api_key()
             self._refresh_key_status()
 

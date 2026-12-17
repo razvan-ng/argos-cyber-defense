@@ -15,6 +15,7 @@ from gui.theme import (
 )
 from gui.widgets.table import Table
 from gui.widgets.log_console import LogConsole
+from gui.widgets.settings_popup import SettingsPopup, gear_button
 
 TOKEN_RE = re.compile(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$")
 SEVERITIES = ["Informativa", "Baixa", "Mitjana", "Alta", "Crítica"]
@@ -49,31 +50,43 @@ class TelegramTab(ctk.CTkFrame):
         right = ctk.CTkFrame(self)
         right.grid(row=0, column=1, sticky="nsew", padx=(6, 12), pady=12)
 
-        # --- 1. Configuració del bot ---
-        ctk.CTkLabel(left, text="Configuració del bot", font=("Segoe UI", 15, "bold"),
-                     text_color=COLOR_PRIMARY_DARK).pack(anchor="w", padx=12, pady=(10, 2))
+        # --- 1. Configuració (el token i els xats, opcionals, a la finestra de la rodeta) ---
+        head = ctk.CTkFrame(left, fg_color="transparent")
+        head.pack(fill="x", padx=12, pady=(10, 2))
+        ctk.CTkLabel(head, text="Configuració", font=("Segoe UI", 15, "bold"),
+                     text_color=COLOR_PRIMARY_DARK).pack(side="left")
+        self.popup = SettingsPopup(self, "Bot de Telegram propi (opcional)")
+        gear_button(head, self.popup.open).pack(side="right")
+        pop = self.popup.body
 
-        ctk.CTkLabel(left, text="Token del bot (opcional; sense token s'envia per l'API d'Argos):").pack(anchor="w", padx=12, pady=(10, 2))
-        row = ctk.CTkFrame(left, fg_color="transparent")
-        row.pack(fill="x", padx=12)
-        self.token_entry = ctk.CTkEntry(row, show="•", placeholder_text="123456789:AAH...")
+        ctk.CTkLabel(pop, text="Token del bot (sense token s'envia amb el bot d'Argos per l'API d'Argos):").pack(anchor="w", pady=(6, 2))
+        row = ctk.CTkFrame(pop, fg_color="transparent")
+        row.pack(fill="x")
+        self.token_entry = ctk.CTkEntry(row, width=400, show="•", placeholder_text="123456789:AAH...")
         self.token_entry.pack(side="left", fill="x", expand=True)
         self.show_var = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(row, text="Mostra", width=70, variable=self.show_var,
                         command=lambda: self.token_entry.configure(show="" if self.show_var.get() else "•")
                         ).pack(side="left", padx=(8, 0))
-        self.token_status = ctk.CTkLabel(left, text="", text_color=COLOR_TEXT_MUTED, anchor="w")
-        self.token_status.pack(anchor="w", padx=12)
+        self.token_status = ctk.CTkLabel(pop, text="", text_color=COLOR_TEXT_MUTED, anchor="w")
+        self.token_status.pack(anchor="w")
 
-        ctk.CTkLabel(left, text="Xats autoritzats (IDs separats per comes):").pack(anchor="w", padx=12, pady=(8, 2))
-        row2 = ctk.CTkFrame(left, fg_color="transparent")
-        row2.pack(fill="x", padx=12)
+        ctk.CTkLabel(pop, text="Xats autoritzats (IDs separats per comes):").pack(anchor="w", pady=(8, 2))
+        row2 = ctk.CTkFrame(pop, fg_color="transparent")
+        row2.pack(fill="x")
         self.chat_entry = ctk.CTkEntry(row2, placeholder_text="ex. 123456789, 987654321")
         self.chat_entry.pack(side="left", fill="x", expand=True)
         ctk.CTkButton(row2, text="Detecta xats", width=120, command=self._detect_chat).pack(side="left", padx=(8, 0))
-        self.chat_hint = ctk.CTkLabel(left, text="Només aquests xats reben els avisos i poden fer servir el bot.",
+        self.chat_hint = ctk.CTkLabel(pop, text="Només aquests xats reben els avisos i poden fer servir el bot.",
                                       text_color=COLOR_TEXT_MUTED, anchor="w", wraplength=470, justify="left")
-        self.chat_hint.pack(anchor="w", padx=12)
+        self.chat_hint.pack(anchor="w")
+        pop_btns = ctk.CTkFrame(pop, fg_color="transparent")
+        pop_btns.pack(fill="x", pady=(14, 0))
+        ctk.CTkButton(pop_btns, text="Desa", width=100, command=lambda: self._save() and self.popup.close(),
+                      fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_PRIMARY_DARK
+                      ).pack(side="left")
+        ctk.CTkButton(pop_btns, text="Esborra", width=80, fg_color="#5B6472", hover_color="#3F4652",
+                      command=self._delete).pack(side="left", padx=8)
 
         ctk.CTkLabel(left, text="Nom de l'auditor (opcional):").pack(anchor="w", padx=12, pady=(8, 2))
         self.auditor_entry = ctk.CTkEntry(left, placeholder_text="ex. Lluc Sarra")
@@ -85,8 +98,6 @@ class TelegramTab(ctk.CTkFrame):
                       fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_PRIMARY_DARK
                       ).pack(side="left")
         ctk.CTkButton(btns, text="Prova la connexió", command=self._test_connection, width=130).pack(side="left", padx=8)
-        ctk.CTkButton(btns, text="Esborra", width=80, fg_color="#5B6472", hover_color="#3F4652",
-                      command=self._delete).pack(side="left")
         self.bot_label = ctk.CTkLabel(left, text="", anchor="w", wraplength=470, justify="left")
         self.bot_label.pack(anchor="w", padx=12, pady=(4, 0))
 
@@ -187,11 +198,12 @@ class TelegramTab(ctk.CTkFrame):
     def _save(self):
         token, chat = self._token(), self.chat_entry.get().strip()
         if token and not TOKEN_RE.match(token):
-            messagebox.showwarning("Token", "El token no té el format esperat (123456789:ABC...).")
+            messagebox.showwarning("Token", "El token no té el format esperat (123456789:ABC...).", parent=self.popup)
             return
         ids = tg.chat_ids(chat)
         if any(not re.match(r"^-?\d+$|^@\w{4,}$", one) for one in ids):
-            messagebox.showwarning("Xats autoritzats", "Cada ID ha de ser numèric (o @nomdelcanal), separat per comes.")
+            messagebox.showwarning("Xats autoritzats", "Cada ID ha de ser numèric (o @nomdelcanal), separat per comes.",
+                                   parent=self.popup)
             return
         chat = ", ".join(ids)
         where = cfg.save_token(token) if token else ""
@@ -204,6 +216,7 @@ class TelegramTab(ctk.CTkFrame):
         self.token_status.configure(text=f"Emmagatzematge: {SOURCE_LABELS.get(where, 'no configurat')}")
         self.log.log(f"Configuració desada (token a: {SOURCE_LABELS.get(where)}; xat {chat or '—'}).")
         self._set_status("Configuració desada de forma segura.")
+        return True
 
     def _save_options(self):
         settings = cfg.load_settings()
@@ -212,7 +225,7 @@ class TelegramTab(ctk.CTkFrame):
         cfg.save_settings(settings)
 
     def _delete(self):
-        if not messagebox.askyesno("Esborra", "Vols esborrar el token i l'ID del xat d'aquest equip?"):
+        if not messagebox.askyesno("Esborra", "Vols esborrar el token i l'ID del xat d'aquest equip?", parent=self.popup):
             return
         if self.bot:
             self.bot.stop()
@@ -270,7 +283,7 @@ class TelegramTab(ctk.CTkFrame):
                 self.log.log(f"Xat trobat: {c['name']} | {c['type']} | id {c['id']}")
                 if str(c["id"]) not in current and messagebox.askyesno(
                         "Autoritza el xat", f"Voleu que «{c['name']}» (id {c['id']}) rebi els avisos i pugui fer servir el bot?",
-                        parent=self):
+                        parent=self.popup):
                     current.append(str(c["id"]))
             self.chat_entry.delete(0, "end")
             self.chat_entry.insert(0, ", ".join(current))

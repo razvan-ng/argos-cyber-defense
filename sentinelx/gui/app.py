@@ -21,7 +21,7 @@ from gui.tabs.ssh_tab import SshTab
 from gui.tabs.system_tab import SystemTab
 from gui.tabs.telegram_tab import TelegramTab
 from gui.tabs.vuln_tab import VulnTab
-from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, apply_theme
+from gui.theme import APP_NAME, APP_VERSION, COMPANY_NAME, apply_theme, fix_mouse_wheel
 from gui.theme import COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BACKGROUND, COLOR_DANGER, COLOR_HEADER, COLOR_SUCCESS
 from gui.theme import FONT_DISPLAY_FAMILY
 from gui.theme import LOGO_ICON_ICO, LOGO_ICON_PNG, LOGO_SYMBOL_DARK, load_logo
@@ -42,6 +42,7 @@ class SentinelXApp(ctk.CTk):
     def __init__(self):
         super().__init__(className="sentinelx")  # classe de finestra = StartupWMClass del .desktop
         apply_theme()
+        fix_mouse_wheel(self)
         self.configure(fg_color=COLOR_BACKGROUND)
         self.title(f"{APP_NAME} — {COMPANY_NAME}")
         self.geometry("1200x760")
@@ -86,6 +87,9 @@ class SentinelXApp(ctk.CTk):
         self._stop_shown = False
         self.work_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color="white")
         self.work_label.pack(side="right", padx=12)
+        self.expedient_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color=COLOR_ACCENT)
+        self.expedient_label.pack(side="right", padx=12)
+        self.expedient_label.bind("<Button-1>", lambda _e: self.switch_tab(TAB_PORTAL))
         ctk.CTkLabel(header, text=f"v{APP_VERSION}", font=(FONT_DISPLAY_FAMILY, 11), text_color="#8196AD").pack(side="left")
         # Línia d'accent en cian sota la capçalera, com a la web corporativa
         ctk.CTkFrame(self, height=3, fg_color=COLOR_ACCENT, corner_radius=0).pack(fill="x", side="top")
@@ -162,6 +166,12 @@ class SentinelXApp(ctk.CTk):
 
     def _on_expedient_changed(self):
         """Quan s'obre o es tanca un expedient, les altres pestanyes mostren la sessió nova."""
+        expedient = self.app_state.active_expedient or {}
+        company = (expedient.get("empresa") or {}).get("nom", "")
+        company = company if len(company) <= 30 else company[:29] + "…"
+        self.expedient_label.configure(
+            text=f"Treballant a l'expedient {expedient.get('codi', '')}" + (f" | {company}" if company else "")
+            if expedient else "", cursor="hand2" if expedient else "")
         self.network_tab.sync_with_session()
         self.ssh_tab.sync_with_session()
         self.smb_tab.sync_with_session()
