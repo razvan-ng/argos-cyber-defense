@@ -192,7 +192,14 @@ async function telegram(request, env) {
   } else if (body && body.accio === "bot") {
     const info = await call("getMe");
     if (!info.ok) return argosError(502, "El token de Telegram de l'API d'Argos no és vàlid.");
-    return json(200, { ...info.result, xats: chats.length });
+    // Nom de cada destinatari (o l'error), per comprovar que els IDs són els dels treballadors
+    const noms = await Promise.all(chats.map(async (chat) => {
+      const form = new FormData();
+      form.set("chat_id", chat);
+      const r = await call("getChat", form);
+      return r.ok ? (r.result.first_name || r.result.title || r.result.username || "?") : `error: ${r.description || "desconegut"}`;
+    }));
+    return json(200, { ...info.result, xats: chats.length, destinataris: noms });
   } else if (body && body.accio === "missatge") {
     const text = String(body.text || "").slice(0, 4096);
     if (!text) return argosError(400, "Falta el missatge.");

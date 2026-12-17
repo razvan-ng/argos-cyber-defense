@@ -260,7 +260,8 @@ class TelegramTab(ctk.CTkFrame):
             if ok:
                 text = f"✔ Connectat amb el bot «{res.get('first_name')}» (@{res.get('username')}, id {res.get('id')})."
                 if "xats" in res:
-                    text += f" Avisos a {res['xats']} xat(s) de l'equip."
+                    text += f" Avisos a {res['xats']} xat(s) de l'equip" + (
+                        f": {', '.join(res['destinataris'])}." if res.get("destinataris") else ".")
                 self.bot_label.configure(text=text, text_color=COLOR_SUCCESS)
             else:
                 self.bot_label.configure(text=f"✖ {res}", text_color=COLOR_DANGER)
