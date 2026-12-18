@@ -9,6 +9,11 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.13.2] - 2026-12
+
+### Canviat
+- Missatges del registre més curts a totes les pestanyes.
+
 ## [2.13.1] - 2026-12
 
 ### Canviat

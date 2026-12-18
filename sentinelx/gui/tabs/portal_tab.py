@@ -295,10 +295,9 @@ class PortalTab(ctk.CTkFrame):
         self.client = client
         self.settings.update({"url": client.base_url, "email": email})
         self._save_preferences()
-        self._log(f"Sessió iniciada a {client.base_url} com a {(client.user or {}).get('nom', email)}.")
+        self._log(f"Sessió iniciada com a {(client.user or {}).get('nom', email)}.")
         if self.app_state.active_expedient and self.app_state.portal_mode == "fitxer":
             self.app_state.portal_mode = "api"
-            self._log("L'expedient obert des de fitxer ara es desarà directament al portal.")
         self.refresh()
         self._load_lists()
 
@@ -425,9 +424,7 @@ class PortalTab(ctk.CTkFrame):
         self.app_state.open_expedient(expedient, baseline, baseline_title, mode, keep_results=keep)
         self._last_sync_hash = None
         kind = "reauditoria" if baseline is not None else "auditoria inicial"
-        self._log(f"Expedient {expedient.get('codi')} obert ({kind}, {'connexió directa' if mode == 'api' else 'mode fitxer'}).")
-        if baseline is not None:
-            self._log("Feu els escaneigs i premeu «Compara amb l'auditoria anterior» per veure què s'ha corregit.")
+        self._log(f"Expedient {expedient.get('codi')} obert ({kind}).")
         self.refresh()
         if self.on_expedient_changed:
             self.on_expedient_changed()
@@ -499,9 +496,7 @@ class PortalTab(ctk.CTkFrame):
             self.app_state.portal_draft_id = None if publish else report.get("id")
             self._last_sync_hash = session_hash
             now = datetime.datetime.now().strftime("%H:%M")
-            self._log(f"{'Publicada' if publish else 'Desada'} a l'expedient (informe #{report.get('id')}) a les {now}"
-                      + (": dades i informe tècnic. L'informe per a l'empresa es redacta al servidor." if with_pdf
-                         else "."))
+            self._log(f"{'Publicada' if publish else 'Desada'} a l'expedient a les {now}.")
             if not quiet:
                 self._manual_sync_hash = session_hash
                 self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)

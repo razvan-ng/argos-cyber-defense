@@ -105,7 +105,7 @@ class SystemTab(ctk.CTkFrame):
             self.after(0, lambda: self.fw_console.log(line))
 
         def on_done(code):
-            self.after(0, lambda: self.fw_console.log(f"Comprovació finalitzada (codi de sortida {code})."))
+            self.after(0, lambda: self.fw_console.log("Comprovació acabada."))
 
         self.auditor.check_firewall_status(on_output, on_done)
 

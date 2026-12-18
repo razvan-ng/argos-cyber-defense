@@ -216,7 +216,7 @@ class TelegramTab(ctk.CTkFrame):
         cfg.save_settings(settings)
         self._save_options()
         self.token_status.configure(text=f"Emmagatzematge: {SOURCE_LABELS.get(where, 'no configurat')}")
-        self.log.log(f"Configuració desada (token a: {SOURCE_LABELS.get(where)}; xat {chat or '—'}).")
+        self.log.log("Configuració desada.")
         self._set_status("Configuració desada de forma segura.")
         return True
 
@@ -254,7 +254,7 @@ class TelegramTab(ctk.CTkFrame):
 
     def _test_connection(self):
         token = self._token()
-        self.log.log("Validant el token amb getMe...")
+        self.log.log("Validant el token...")
 
         def done(ok, res):
             if ok:
@@ -270,7 +270,7 @@ class TelegramTab(ctk.CTkFrame):
 
     def _detect_chat(self):
         token = self._token()
-        self.log.log("Cercant xats recents amb getUpdates...")
+        self.log.log("Cercant xats...")
 
         def done(ok, res):
             if not ok:
@@ -319,13 +319,13 @@ class TelegramTab(ctk.CTkFrame):
                 "Telegram", "Encara no hi ha resultats d'auditoria. Vols enviar igualment un resum «Tot OK»?"):
             return
         self.send_btn.configure(state="disabled")
-        self.log.log("Enviant el resum de l'informe actual...")
+        self.log.log("Enviant el resum...")
         self.service.send_session(self.app_state.session, self._after_send, pdf_generator=self._generator())
 
     def _send_pdf(self):
         if not self._check_ready():
             return
-        self.log.log("Generant l'informe PDF i enviant-lo...")
+        self.log.log("Enviant l'informe PDF...")
         settings, token = cfg.load_settings(), cfg.load_token()[0]
 
         def job():

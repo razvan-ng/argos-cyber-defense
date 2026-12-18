@@ -270,7 +270,7 @@ class NetworkTab(ctk.CTkFrame):
         if self.app_state.telegram.notify_session(self.app_state.session, names.get(mode, "nmap"),
                                                   lambda ok, m: self.after(0, lambda: self.log_console.log(
                                                       ("✔ Telegram: " if ok else "✖ Telegram: ") + m))):
-            self.log_console.log("Enviant el resum de l'escaneig a Telegram...")
+            self.log_console.log("Enviant el resum a Telegram...")
 
     # ------------------------------------------------------------------ #
     def _run_traceroute(self):
@@ -291,7 +291,7 @@ class NetworkTab(ctk.CTkFrame):
             stoppable.end(stop)
             self.after(0, lambda: (self._set_running(False),
                                    self._set_status("Traçat aturat." if stop.is_set() else "Preparat.")))
-            self._log(f"Traçat finalitzat (codi de sortida {code}).")
+            self._log("Traçat acabat.")
 
         self.tracer.trace(target, self._log, on_result, on_done)
 

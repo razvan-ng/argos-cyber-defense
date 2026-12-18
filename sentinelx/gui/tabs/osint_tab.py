@@ -188,7 +188,7 @@ class OsintTab(ctk.CTkFrame):
         self.tree.delete(*self.tree.get_children())
         self.files_label.configure(text="")
         self.log_console.clear()
-        self.log_console.log(f"[*] Iniciant escaneig sobre {domain} utilitzant {source}...")
+        self.log_console.log(f"[*] Cercant {domain} a {source}...")
         self.log_console.log(f"[*] Comanda: {command}")
         self._set_running(True)
         self._set_status(f"The Harvester està cercant informació de {domain} a «{source}»... "
@@ -212,7 +212,7 @@ class OsintTab(ctk.CTkFrame):
 
     def _stop(self):
         self.runner.terminate()
-        self.log_console.log("[*] Cerca aturada per l'usuari.")
+        self.log_console.log("[*] Cerca aturada.")
 
     def _set_running(self, running):
         self._running = running
@@ -237,7 +237,7 @@ class OsintTab(ctk.CTkFrame):
             folder = os.path.dirname(os.path.abspath(self._files[1])).replace(os.path.expanduser("~"), "~", 1)
             names = "\n".join(os.path.basename(f) for f in self._files)
             self.files_label.configure(text=f"Desat a la carpeta {folder}\n{names}")
-        self.log_console.log(f"[*] The Harvester ha acabat (codi de sortida {code}).")
+        self.log_console.log("[*] Cerca acabada.")
         if code == 0:
             total = sum(count for _label, count in rows)
             self._set_status(f"Cerca acabada: {total} resultat(s) en total.", COLOR_SUCCESS)

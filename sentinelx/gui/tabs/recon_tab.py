@@ -207,7 +207,7 @@ class ReconTab(ctk.CTkFrame):
                 f"Pla «{info['plan']}»: {info['query_credits']} crèdits de consulta"
                 + (" (la cerca de serveis mostrarà un resum agregat)." if not info["query_credits"] else ".")
             )
-            self._log(f"Clau comprovada: pla {info['plan']}, {info['query_credits']} crèdits de consulta.")
+            self._log(f"Clau vàlida: {info['query_credits']} crèdits.")
 
         self._run(lambda recon: recon.account_info(), done, "Comprovant la clau a Shodan...")
 
@@ -271,7 +271,7 @@ class ReconTab(ctk.CTkFrame):
             self._set_status(str(exc), COLOR_DANGER)
             return
         self.log_console.clear()
-        self._log(f"Consultant a Shodan l'host {ip} (reconeixement passiu)...")
+        self._log(f"Consultant {ip} a Shodan...")
         self._run(lambda recon: recon.host_lookup(ip), self._show_lookup, f"Consultant {ip} a Shodan...")
 
     def _show_lookup(self, lookup):
@@ -303,7 +303,7 @@ class ReconTab(ctk.CTkFrame):
         for service in lookup["services"]:
             self._log(f"Port {service['port']}/{service['transport']}: {service_label(service)}")
         if lookup["vulns"]:
-            self._log(f"Shodan hi associa {len(lookup['vulns'])} CVE per la versió dels serveis (sense verificar): "
+            self._log(f"CVE segons Shodan: "
                       f"{', '.join(lookup['vulns'][:6])}{'...' if len(lookup['vulns']) > 6 else ''}")
         self.import_btn.configure(state="normal" if lookup["services"] else "disabled")
         self._set_status(f"{lookup['ip']}: {len(lookup['ports'])} port(s) obert(s) segons Shodan. "
@@ -316,7 +316,7 @@ class ReconTab(ctk.CTkFrame):
             return
         limit = SEARCH_LIMITS[LIMIT_LABELS.index(self.limit_var.get())]
         self.log_console.clear()
-        self._log(f"Cercant «{query}» a Shodan (primers {limit} resultats)...")
+        self._log(f"Cercant «{query}» a Shodan...")
         self._run(lambda recon: recon.search(query, limit=limit), self._show_search, f"Cercant «{query}» a Shodan...")
 
     def _show_search(self, result):
@@ -339,7 +339,6 @@ class ReconTab(ctk.CTkFrame):
                     self.tree.insert("", "end", values=(FACET_TITLES.get(facet, facet), item["value"],
                                                         _thousands(item["count"])))
             self._log(result["notice"])
-            self._log("Es mostra el resum gratuït de Shodan (recompte per ports, organitzacions, països i productes).")
             self._set_status(f"«{result['query']}»: {total} resultats a Shodan. El pla de la clau no permet "
                              "llistar-los, i es mostra el resum agregat (detall a la consola).", COLOR_ACCENT_TEXT)
         self._log(f"Total de resultats a Shodan: {total}")

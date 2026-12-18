@@ -160,7 +160,7 @@ class VulnTab(ctk.CTkFrame):
 
         self._set_running(True, "Analitzant els serveis detectats...")
         self.log_console.clear()
-        self.log_console.log("Iniciant correlació passiva de vulnerabilitats...")
+        self.log_console.log("Analitzant serveis...")
         self._all_rows.clear()
         self._row_refs.clear()
         for row in self.tree.get_children():
@@ -199,7 +199,7 @@ class VulnTab(ctk.CTkFrame):
             self.after(0, self.sync_with_session)
             self.after(0, lambda: self._finish(f"Anàlisi aturada: {total_findings} troballa(es)."))
             return
-        self.after(0, lambda: self.log_console.log(f"Anàlisi finalitzada. {total_findings} troballa(es) detectada(es)."))
+        self.after(0, lambda: self.log_console.log(f"Anàlisi acabada: {total_findings} troballa(es)."))
         self.after(0, lambda: self.app_state.telegram.notify_session(
             self.app_state.session, "Anàlisi de vulnerabilitats CVE",
             lambda ok, m: self.after(0, lambda: self.log_console.log(("✔ Telegram: " if ok else "✖ Telegram: ") + m))))
@@ -295,7 +295,7 @@ class VulnTab(ctk.CTkFrame):
             self._show_explanation(ref, self._explanations[key])
             return
         self.explain_btn.configure(state="disabled", text="Explicant...")
-        self.log_console.log(f"[IA] Demanant l'explicació de {vuln.cve_id} ({ip})...")
+        self.log_console.log(f"[IA] Explicant {vuln.cve_id}...")
         self._status(f"La IA està preparant l'explicació de {vuln.cve_id}...")
 
         def worker():
@@ -349,10 +349,7 @@ class VulnTab(ctk.CTkFrame):
 
         self._set_running(True, f"Escaneig actiu NSE en curs a {target} (pot trigar uns minuts)...")
         self.log_console.clear()
-        self.log_console.log(
-            f"Iniciant escaneig ACTIU de vulnerabilitats (nmap --script vuln) sobre {target}. "
-            "Pot trigar diversos minuts segons el nombre de ports oberts..."
-        )
+        self.log_console.log(f"Escaneig NSE sobre {target}...")
 
         def on_output(line):
             self.after(0, lambda: self.log_console.log(line))
@@ -373,7 +370,7 @@ class VulnTab(ctk.CTkFrame):
             stoppable.end(self._stop)
             self._finish("Escaneig NSE aturat.")
             return
-        self.log_console.log(f"Escaneig NSE finalitzat (codi de sortida {code}).")
+        self.log_console.log("Escaneig NSE acabat.")
         nse_vulns = self._handle_nse_findings(findings)
         summary = f"Escaneig NSE acabat: {len(nse_vulns)} vulnerabilitat(s) confirmada(es)."
         self._translate_enabled = self.translate_var.get()
@@ -387,7 +384,7 @@ class VulnTab(ctk.CTkFrame):
 
     def _handle_nse_findings(self, findings):
         if not findings:
-            self.log_console.log("Els scripts NSE no han confirmat cap vulnerabilitat activa sobre aquest objectiu.")
+            self.log_console.log("NSE no ha confirmat cap vulnerabilitat.")
             return []
         nse_vulns = []
         for finding in findings:
@@ -397,7 +394,7 @@ class VulnTab(ctk.CTkFrame):
             service_label = f"{finding['port_label']} (NSE: {finding['script_id']})"
             self._add_row((ip, service_label, vuln))
             nse_vulns.append(vuln)
-        self.log_console.log(f"S'han afegit {len(findings)} troballa(es) confirmada(es) activament per NSE.")
+        self.log_console.log(f"NSE: {len(findings)} troballa(es) confirmada(es).")
         return nse_vulns
 
     # ------------------------------------------------------------------ #
