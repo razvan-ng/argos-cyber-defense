@@ -31,7 +31,7 @@ from core.report_generator import ReportGenerator
 from core.session_io import compare_sessions, session_from_report_data, session_to_dict
 from gui.theme import (
     APP_NAME, APP_VERSION, COLOR_ACCENT, COLOR_ACCENT_HOVER, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY_DARK,
-    COLOR_SUCCESS, COLOR_TEXT_MUTED, COLOR_WARNING, COMPANY_NAME, FONT_DISPLAY_FAMILY, PORTAL_URL,
+    COLOR_SUCCESS, COLOR_TEXT_MUTED, COMPANY_NAME, FONT_DISPLAY_FAMILY, PORTAL_URL,
 )
 from gui.widgets.table import Table
 from gui.widgets.diff_dialog import DiffDialog
@@ -484,15 +484,14 @@ class PortalTab(ctk.CTkFrame):
         def task():
             report_data = generator.build_report_data()
             pdf_bytes = self._build_pdf(generator) if with_pdf else None
-            company_pdf = self._company_pdf(generator, session_hash) if with_pdf else None
             try:
                 return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes, report_id=draft_id,
-                                         company_pdf=company_pdf)
+                                         draft_company_report=with_pdf)
             except PortalError as exc:
                 # L'esborrany s'ha publicat o esborrat des de la web: se'n crea un de nou
                 if draft_id and ("publicat" in str(exc) or "no correspon" in str(exc)):
                     return client.save_audit(expedient["id"], report_data, title, publish, pdf_bytes,
-                                             company_pdf=company_pdf)
+                                             draft_company_report=with_pdf)
                 raise
 
         def done(result):
@@ -501,14 +500,11 @@ class PortalTab(ctk.CTkFrame):
             self._last_sync_hash = session_hash
             now = datetime.datetime.now().strftime("%H:%M")
             self._log(f"{'Publicada' if publish else 'Desada'} a l'expedient (informe #{report.get('id')}) a les {now}"
-                      + (": dades, informe tècnic i informe per a l'empresa." if report.get("te_pdf_empresa")
-                         else ", sense l'informe per a l'empresa." if with_pdf else "."))
+                      + (": dades i informe tècnic. L'informe per a l'empresa es redacta al servidor." if with_pdf
+                         else "."))
             if not quiet:
                 self._manual_sync_hash = session_hash
-                if report.get("te_pdf_empresa"):
-                    self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
-                else:  # la IA no ha respost: que es vegi, i es pot tornar a sincronitzar
-                    self._sync_status(f"Sincronitzat a les {now}, sense l'informe per a l'empresa", COLOR_WARNING)
+                self._sync_status(f"Sincronitzat a les {now}", COLOR_SUCCESS)
             self.refresh()
             if publish:
                 url = report.get("url_admin") or report.get("url_client")

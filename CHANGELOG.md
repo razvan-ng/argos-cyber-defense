@@ -9,6 +9,14 @@ Les versions segueixen el format `MAJOR.MENOR.CORRECCIÓ`:
 Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coincidir amb el camp
 `version` de [`sentinelx/data/branding.json`](sentinelx/data/branding.json).
 
+## [2.13.1] - 2026-12
+
+### Canviat
+- L'informe per a l'empresa el redacta el servidor en segon pla: després de sincronitzar, ja es pot tancar SentinelX.
+
+### Corregit
+- El codi de l'expedient ja no queda tallat a la capçalera.
+
 ## [2.13.0] - 2026-12
 
 ### Afegit

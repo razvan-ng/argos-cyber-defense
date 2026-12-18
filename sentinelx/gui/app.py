@@ -85,10 +85,14 @@ class SentinelXApp(ctk.CTk):
                                       fg_color=COLOR_DANGER, hover_color="#A3241F", text_color="white",
                                       font=(FONT_DISPLAY_FAMILY, 13, "bold"))
         self._stop_shown = False
-        self.work_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color="white")
-        self.work_label.pack(side="right", padx=12)
-        self.expedient_label = ctk.CTkLabel(header, text="", font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color=COLOR_ACCENT)
-        self.expedient_label.pack(side="right", padx=12)
+        # Expedient i equip de treball en dues línies: en una sola fila no hi cabien i es tallaven
+        info = ctk.CTkFrame(header, fg_color="transparent")
+        info.pack(side="right", padx=12)
+        self.expedient_label = ctk.CTkLabel(info, text="", height=18, font=(FONT_DISPLAY_FAMILY, 12, "bold"),
+                                            text_color=COLOR_ACCENT)
+        self.expedient_label.pack(anchor="e")
+        self.work_label = ctk.CTkLabel(info, text="", height=18, font=(FONT_DISPLAY_FAMILY, 12, "bold"), text_color="white")
+        self.work_label.pack(anchor="e")
         self.expedient_label.bind("<Button-1>", lambda _e: self.switch_tab(TAB_PORTAL))
         ctk.CTkLabel(header, text=f"v{APP_VERSION}", font=(FONT_DISPLAY_FAMILY, 11), text_color="#8196AD").pack(side="left")
         # Línia d'accent en cian sota la capçalera, com a la web corporativa
@@ -168,9 +172,9 @@ class SentinelXApp(ctk.CTk):
         """Quan s'obre o es tanca un expedient, les altres pestanyes mostren la sessió nova."""
         expedient = self.app_state.active_expedient or {}
         company = (expedient.get("empresa") or {}).get("nom", "")
-        company = company if len(company) <= 30 else company[:29] + "…"
+        company = company if len(company) <= 22 else company[:21] + "…"
         self.expedient_label.configure(
-            text=f"Treballant a l'expedient {expedient.get('codi', '')}" + (f" | {company}" if company else "")
+            text=f"Expedient {expedient.get('codi', '')}" + (f" | {company}" if company else "")
             if expedient else "", cursor="hand2" if expedient else "")
         self.network_tab.sync_with_session()
         self.ssh_tab.sync_with_session()
