@@ -52,6 +52,7 @@ def _service_to_dict(s):
         "product": s.product,
         "version": s.version,
         "state": s.state,
+        "cpe": s.cpe,
         "vulnerabilities": [_vulnerability_to_dict(v) for v in s.vulnerabilities],
     }
 
@@ -65,6 +66,7 @@ def _service_from_dict(d):
         version=d.get("version", ""),
         state=d.get("state", "open"),
         vulnerabilities=[_vulnerability_from_dict(v) for v in d.get("vulnerabilities", [])],
+        cpe=d.get("cpe", ""),
     )
 
 

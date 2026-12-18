@@ -38,6 +38,7 @@ class ServiceInfo:
     version: str = ""
     state: str = "open"
     vulnerabilities: List[Vulnerability] = field(default_factory=list)
+    cpe: str = ""  # el que detecta nmap -sV, p. ex. «cpe:/a:openbsd:openssh:9.6p1» (per consultar la NVD)
 
 
 @dataclass

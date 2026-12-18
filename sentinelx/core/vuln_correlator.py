@@ -106,6 +106,26 @@ def nvd_affects(item, product, version):
     return False if relevant else None
 
 
+def nvd_params(product, version, cpe=""):
+    """Consulta a la NVD: (etiqueta, paràmetres).
+
+    Amb el CPE que detecta nmap («cpe:/a:openbsd:openssh:9.6p1») es demanen els CVE del producte en
+    la branca de la versió (9.6 fins a 9.7), segons les versions afectades de la NVD. Sense CPE, cerca per
+    paraules: només troba els CVE que esmenten la versió al text.
+    """
+    parts = cpe.split(":") if cpe.startswith("cpe:/") else []
+    detected = version_interval(version)
+    if len(parts) >= 4 and detected:
+        branch = list(detected[0][:2] if detected[2] else detected[0][:1])
+        start = ".".join(map(str, branch))
+        end = ".".join(map(str, branch[:-1] + [branch[-1] + 1]))
+        match = f"cpe:2.3:{parts[1][-1]}:{parts[2]}:{parts[3]}"
+        return f"{parts[3]} {start}", {"virtualMatchString": match, "versionStart": start, "versionStartType": "including",
+                                       "versionEnd": end, "versionEndType": "excluding", "resultsPerPage": 200}
+    query = f"{product} {version.split()[0] if version.strip() else ''}".strip()  # sense «Ubuntu 3ubuntu13.20»
+    return query, {"keywordSearch": query, "resultsPerPage": 20}
+
+
 def version_confidence(product, version, in_range=True):
     """PROBABLE si la versió és precisa i no és d'un paquet de distribució; si no, POSSIBLE."""
     detected = version_interval(version)
@@ -162,7 +182,7 @@ class VulnerabilityCorrelator:
         # època que no tenen res a veure amb el servei; com al diccionari local, cal conèixer la versió.
         if self.use_online and product and version:
             known = {v.cve_id for v in findings}  # el diccionari local té prioritat (text en català)
-            findings.extend(v for v in self._query_nvd(product, version, on_log) if v.cve_id not in known)
+            findings.extend(v for v in self._query_nvd(product, version, on_log, service.cpe) if v.cve_id not in known)
 
         if self.exploit_intel.is_available():
             for vuln in findings:
@@ -208,14 +228,15 @@ class VulnerabilityCorrelator:
             )
         return findings
 
-    def _query_nvd(self, product, version, on_log=None):
-        query = f"{product} {version}".strip()
+    def _query_nvd(self, product, version, on_log=None, cpe=""):
+        query, params = nvd_params(product, version, cpe)
         if query not in self._nvd_cache:
             # També es desa el resultat buit d'un error: no es torna a esperar per al mateix servei
-            self._nvd_cache[query] = self._fetch_nvd(query, on_log)
+            self._nvd_cache[query] = self._fetch_nvd(query, params, on_log)
+        words = f"{product} {' '.join(cpe.split(':')[2:4])}"  # els noms del CPE (p. ex. «http_server»)
         result, discarded = [], 0
         for item in self._nvd_cache[query]:
-            affects = nvd_affects(item, product, version)
+            affects = nvd_affects(item, words, version)
             if affects is False:
                 discarded += 1
                 continue
@@ -227,14 +248,13 @@ class VulnerabilityCorrelator:
             on_log(f"NVD: {discarded} CVE descartat(s) per a «{query}»: no afecten aquesta versió.")
         return result[:NVD_MAX_RESULTS]
 
-    def _fetch_nvd(self, query, on_log):
+    def _fetch_nvd(self, query, params, on_log):
         for attempt in range(2):
             self._wait_nvd_turn(on_log)
             if self.cancel is not None and self.cancel.is_set():
                 return []
             try:
-                response = requests.get(NVD_API_URL, params={"keywordSearch": query, "resultsPerPage": 20},
-                                        timeout=NVD_TIMEOUT)
+                response = requests.get(NVD_API_URL, params=params, timeout=NVD_TIMEOUT)
             except requests.RequestException as exc:
                 problem = f"no respon ({exc.__class__.__name__})"
             else:

@@ -14,6 +14,13 @@ Cada versió es publica a GitHub Releases amb l'etiqueta `vX.Y.Z`, que ha de coi
 ### Canviat
 - Missatges del registre més curts a totes les pestanyes.
 
+## [2.13.2] - 2026-12
+
+### Corregit
+- La consulta a la NVD fa servir el producte que identifica nmap (CPE) i la branca de la versió: abans no trobava res
+  per als serveis d'Ubuntu i Debian (p. ex. «OpenSSH 9.6p1 Ubuntu»).
+- Els serveis amb «(Ubuntu)» o «(Debian)» surten com a Possible, perquè poden tenir les correccions sense canviar de versió.
+
 ## [2.13.1] - 2026-12
 
 ### Canviat

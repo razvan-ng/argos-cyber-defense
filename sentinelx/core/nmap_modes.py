@@ -38,6 +38,7 @@ _PORTS_RE = re.compile(r"^\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*$")
 # Línies de l'script «vulners»: «CVE-2024-6387  8.1  https://vulners.com/cve/CVE-2024-6387»
 _VULNERS_RE = re.compile(r"(CVE-\d{4}-\d{4,7})\s+(\d+(?:\.\d+)?)\s+(https?://\S+)")
 MAX_VULNERS_PER_SERVICE = 20
+_DISTRO_RE = re.compile(r"ubuntu|debian|centos|red ?hat|rhel|fedora|suse", re.IGNORECASE)
 
 
 class NmapModeError(Exception):
@@ -181,8 +182,28 @@ def summary_lines(hosts):
     return lines
 
 
+def _app_cpes(nm):
+    """CPE de l'aplicació de cada port, de l'XML de nmap: python-nmap només en guarda un, sovint el del
+    sistema operatiu («cpe:/o:linux:linux_kernel»), que donaria CVE del nucli per a un servei SSH."""
+    import xml.etree.ElementTree as ET
+
+    cpes = {}
+    try:
+        root = ET.fromstring(nm.get_nmap_last_output())
+    except (ET.ParseError, TypeError, ValueError):
+        return cpes
+    for host in root.iter("host"):
+        address = next((a.get("addr") for a in host.iter("address") if a.get("addrtype") in ("ipv4", "ipv6")), "")
+        for port in host.iter("port"):
+            app = [c.text for c in port.iter("cpe") if (c.text or "").startswith("cpe:/a:")]
+            if app:
+                cpes[(address, port.get("protocol"), int(port.get("portid")))] = app[0]
+    return cpes
+
+
 def _to_hosts(nm, mode):
     hosts, findings = [], []
+    cpes = _app_cpes(nm)
     for ip in nm.all_hosts():
         info = nm[ip]
         if info.state() != "up":
@@ -195,8 +216,12 @@ def _to_hosts(nm, mode):
                 data = info[proto][port]
                 if data.get("state") != "open":
                     continue
+                version = data.get("version", "")
+                extra = data.get("extrainfo", "")
+                if version and _DISTRO_RE.search(extra) and not _DISTRO_RE.search(version):
+                    version = f"{version} ({extra.strip('()')})"  # «2.4.58 (Ubuntu)»: pot dur correccions sense canviar el número
                 service = ServiceInfo(port=port, protocol=proto, service_name=data.get("name", ""),
-                                      product=data.get("product", ""), version=data.get("version", ""))
+                                      product=data.get("product", ""), version=version, cpe=cpes.get((ip, proto, port), ""))
                 for script_id, output in (data.get("script") or {}).items():
                     if script_id == "vulners":
                         cves = parse_vulners(output, service.product, service.version)

@@ -77,7 +77,7 @@ class AppState:
                     current.services.append(service)
                     continue
                 old.state = service.state
-                for attr in ("service_name", "product", "version"):
+                for attr in ("service_name", "product", "version", "cpe"):
                     if getattr(service, attr):
                         setattr(old, attr, getattr(service, attr))
                 known = {(v.cve_id, v.description[:80]) for v in old.vulnerabilities}
